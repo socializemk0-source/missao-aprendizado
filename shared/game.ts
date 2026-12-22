@@ -87,7 +87,8 @@ export interface Achievement {
 export interface SubjectStats {
   disciplina: DisciplinaId;
   nome: string;
-  total: number;
+  noPlano: boolean; // está nas matérias do plano de estudos do aluno
+  total: number; // questões da trilha + do banco liberadas para o plano
   liberadas: number;
   dominadas: number;
   pendentes: number; // errou por último e ainda não corrigiu
@@ -127,7 +128,7 @@ export interface SimuladoResumo {
 }
 
 export interface SimuladoOpcoes {
-  disciplinas: { id: DisciplinaId; nome: string }[];
+  disciplinas: { id: DisciplinaId; nome: string }[]; // só as que têm questão para o plano do aluno
   bancas: string[];
   // Quantas questões existem por disciplina × banca (ou estilo) × dificuldade.
   contagem: { disciplina: DisciplinaId; banca: string | null; dificuldade: Dificuldade; n: number }[];

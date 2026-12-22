@@ -49,7 +49,7 @@ cada PR).
 - `src/app/` rotas e menu · `src/auth/` login · `src/pages/` telas ·
   `src/game/` progresso e sessão de questões · `src/layouts/` moldura do app ·
   `src/lib/` cliente Supabase, `api()` e clientes de cada rota
-- `content/` questões, trilha e temas de redação · `content/banco/` questões
+- `content/` questões, trilha, matérias (`disciplinas.ts`), carreiras (`carreiras.ts`) e temas de redação · `content/banco/` questões
   do banco (`v2.questions`): as autorais entram como `revisao` e só chegam ao
   aluno depois que um professor aprova em `/professor` (`ativa`; ver
   `docs/revisao-professores.md`); as de prova oficial entram já como `ativa`,

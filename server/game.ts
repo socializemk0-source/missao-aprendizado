@@ -5,6 +5,7 @@
 // O acesso ao banco passa pela interface GameStore: Postgres em produção
 // (server/game-pg.ts), memória nos testes e na demonstração.
 
+import { isDisciplina } from '../content/disciplinas.js';
 import { CAPITULOS_GRATIS, DISCIPLINAS, FASES, QUESTOES, TRILHA, fase, faseDaQuestao, questao, nomeDisciplina } from '../content/trilha.js';
 import type { DisciplinaId, Questao } from '../content/types.js';
 import { acertoPct, type QuestionSource, type QuestionStats } from './questions.js';
@@ -304,8 +305,8 @@ export async function answer(
       const status = phaseStatusMap(done, plan).get(f.id);
       if (status === 'pro' || (reviewing && !reviewAllowed(q.id, plan))) throw new GameError('PLANO_PRO', 403, 'Este capítulo é do plano PRO.');
       if (!isOpen(status) && !reviewing) throw new GameError('FASE_BLOQUEADA', 403, 'Conclua a fase anterior para abrir esta.');
-    } else if (!reviewing) {
-      // Questão do banco (fora da trilha): chega pelo simulado e volta na revisão.
+    } else if (!reviewing && input.mode !== 'pratica') {
+      // Questão do banco (fora da trilha): chega pela prática ou pelo simulado e volta na revisão.
       throw new GameError('QUESTAO_INEXISTENTE', 404, 'Questão não encontrada.');
     }
 
@@ -397,20 +398,49 @@ export function agendaRevisao(states: Iterable<QuestionState>, today: string): A
   return agenda;
 }
 
-export async function getPracticeSession(store: GameStore, userId: string, disciplina: DisciplinaId, limit = 10): Promise<Session> {
-  if (!DISCIPLINAS.some((d) => d.id === disciplina)) throw new GameError('ACAO_INVALIDA', 400, 'Disciplina inválida.');
-  return store.withUser(userId, async (tx) => {
+// Questões do banco (fora da trilha) que o aluno pode praticar: todas as
+// ativas da matéria. As de capítulo PRO da trilha não entram no grátis.
+async function bancoDaMateria(store: GameStore, disciplina: DisciplinaId, plan: Plan): Promise<string[]> {
+  return (await store.questions.catalog())
+    .filter((c) => c.disciplina === disciplina && !faseDaQuestao(c.id) && (plan === 'pro' || !c.pro))
+    .map((c) => c.id);
+}
+
+// Prática: primeiro as questões da trilha já abertas (as que ainda não
+// domina antes), depois as do banco de provas (as nunca respondidas antes,
+// sorteadas), até completar a sessão.
+export async function getPracticeSession(store: GameStore, userId: string, disciplina: DisciplinaId, limit = 10, random = Math.random): Promise<Session> {
+  if (!isDisciplina(disciplina)) throw new GameError('ACAO_INVALIDA', 400, 'Disciplina inválida.');
+  const { ids, doBanco } = await store.withUser(userId, async (tx) => {
     const open = await openQuestionIds(tx);
     const states = await tx.questionStates();
-    // Primeiro o que ainda não domina, depois o resto.
-    const pool = QUESTOES.filter((q) => q.disciplina === disciplina && open.has(q.id))
-      .sort((a, b) => Number(Boolean(states.get(a.id)?.everCorrect)) - Number(Boolean(states.get(b.id)?.everCorrect)));
-    if (pool.length === 0) throw new GameError('SEM_CONTEUDO', 404, 'Abra a primeira fase desta disciplina na trilha para praticar.');
-    return {
-      mode: 'pratica', faseId: null, titulo: `Praticar ${nomeDisciplina(disciplina)}`,
-      subtitulo: 'Questões das fases que você já abriu', questoes: pool.slice(0, limit).map(toPublic),
-    };
+    const dominada = (id: string) => Number(Boolean(states.get(id)?.everCorrect));
+    const trilha = QUESTOES.filter((q) => q.disciplina === disciplina && open.has(q.id)).map((q) => q.id)
+      .sort((a, b) => dominada(a) - dominada(b));
+    const banco = embaralhar(await bancoDaMateria(store, disciplina, await tx.plan()), random)
+      .sort((a, b) => Number(states.has(a)) - Number(states.has(b)) || dominada(a) - dominada(b));
+    return { ids: [...trilha, ...banco].slice(0, limit), doBanco: banco.length > 0 };
   });
+  if (ids.length === 0) {
+    throw new GameError('SEM_CONTEUDO', 404, FASES.some((f) => f.capitulo.disciplina === disciplina)
+      ? 'Abra a primeira fase desta disciplina na trilha para praticar.'
+      : 'Ainda não há questões desta matéria liberadas. Em breve!');
+  }
+  const found = await store.questions.get(ids);
+  return {
+    mode: 'pratica', faseId: null, titulo: `Praticar ${nomeDisciplina(disciplina)}`,
+    subtitulo: doBanco ? 'Questões da trilha e do banco de provas' : 'Questões das fases que você já abriu',
+    questoes: ids.flatMap((id) => (found.has(id) ? [toPublic(found.get(id)!)] : [])),
+  };
+}
+
+function embaralhar<T>(list: T[], random: () => number): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
 }
 
 export async function getChallengeSession(store: GameStore, userId: string, random = Math.random, size = 10): Promise<Session> {
@@ -496,20 +526,28 @@ export async function getAchievements(store: GameStore, userId: string, now = ne
   });
 }
 
+// Matérias com questão (trilha ou banco) ou que estão no plano do aluno.
 export async function getSubjects(store: GameStore, userId: string): Promise<SubjectStats[]> {
+  const catalogo = await store.questions.catalog();
   return store.withUser(userId, async (tx) => {
+    const plan = await tx.plan();
     const open = await openQuestionIds(tx);
     const states = await tx.questionStates();
-    return DISCIPLINAS.map((d) => {
-      const all = QUESTOES.filter((q) => q.disciplina === d.id);
-      return {
+    const doPlano = new Set((await tx.studyProfile())?.disciplinas ?? []);
+    return DISCIPLINAS.flatMap((d) => {
+      const trilha = QUESTOES.filter((q) => q.disciplina === d.id).map((q) => q.id);
+      const banco = catalogo.filter((c) => c.disciplina === d.id && !faseDaQuestao(c.id) && (plan === 'pro' || !c.pro)).map((c) => c.id);
+      const all = [...trilha, ...banco];
+      if (all.length === 0 && !doPlano.has(d.id)) return [];
+      return [{
         disciplina: d.id,
         nome: d.nome,
+        noPlano: doPlano.has(d.id),
         total: all.length,
-        liberadas: all.filter((q) => open.has(q.id)).length,
-        dominadas: all.filter((q) => states.get(q.id)?.everCorrect).length,
-        pendentes: all.filter((q) => states.get(q.id) && !states.get(q.id)!.lastCorrect).length,
-      };
+        liberadas: trilha.filter((id) => open.has(id)).length + banco.length,
+        dominadas: all.filter((id) => states.get(id)?.everCorrect).length,
+        pendentes: all.filter((id) => states.get(id) && !states.get(id)!.lastCorrect).length,
+      }];
     });
   });
 }

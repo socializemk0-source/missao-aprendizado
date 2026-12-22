@@ -73,12 +73,13 @@ function userTx(tx: Tx, userId: string): UserTx {
     async studyProfile() {
       const [row] = await tx.select().from(studyPlans).where(eq(studyPlans.userId, userId)).limit(1);
       return row ? {
+        carreira: (row.carreira as PerfilEstudo['carreira']) ?? null,
         prova: row.prova, banca: row.banca as PerfilEstudo['banca'], dataProva: row.dataProva, minutosDia: row.minutosDia,
         nivel: row.nivel as PerfilEstudo['nivel'], disciplinas: row.disciplinas as DisciplinaId[],
       } : null;
     },
     async saveStudyProfile(p) {
-      const values = { prova: p.prova, banca: p.banca, dataProva: p.dataProva, minutosDia: p.minutosDia, nivel: p.nivel, disciplinas: p.disciplinas, updatedAt: new Date() };
+      const values = { carreira: p.carreira, prova: p.prova, banca: p.banca, dataProva: p.dataProva, minutosDia: p.minutosDia, nivel: p.nivel, disciplinas: p.disciplinas, updatedAt: new Date() };
       await tx.insert(studyPlans).values({ userId, ...values }).onConflictDoUpdate({ target: studyPlans.userId, set: values });
     },
     async casa() {

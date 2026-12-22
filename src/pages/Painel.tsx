@@ -143,20 +143,20 @@ export function Disciplinas() {
   const loaded = useLoad(game.subjects, []);
   return (
     <>
-      <PageHead eyebrow="Disciplinas" title="Seu desempenho por matéria" text="Pratique as questões das fases que você já abriu. Praticar não gasta vidas." />
+      <PageHead eyebrow="Disciplinas" title="Seu desempenho por matéria" text="Pratique as questões das fases que você já abriu e as do banco de provas. Praticar não gasta vidas." />
       <LoadState loaded={loaded}>
         <ul className="list-cards">
           {loaded.data?.disciplinas.map((d) => (
             <li key={d.disciplina} className="card subject">
               <div className="mission-main">
-                <strong>{d.nome}</strong>
+                <strong>{d.nome}{d.noPlano && <span className="pill">No seu plano</span>}</strong>
                 <Bar value={d.dominadas} max={d.total} label={`${d.nome}: ${d.dominadas} de ${d.total} dominadas`} />
                 <span className="muted">{d.dominadas}/{d.total} dominadas{d.pendentes ? ` · ${d.pendentes} para revisar` : ''}</span>
               </div>
               {d.liberadas > 0 ? (
                 <Link to={`/praticar/${d.disciplina}`} className="btn btn-secondary">Praticar</Link>
               ) : (
-                <span className="pill">Abre na trilha</span>
+                <span className="pill">{d.total > 0 ? 'Abre na trilha' : 'Em breve'}</span>
               )}
             </li>
           ))}

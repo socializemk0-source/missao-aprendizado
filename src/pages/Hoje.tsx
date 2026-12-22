@@ -3,6 +3,7 @@
 // onboarding.
 
 import { Link, Navigate } from 'react-router';
+import { carreira as carreiraDe } from '../../content/carreiras';
 import type { Plano, Tarefa, TarefaTipo } from '../../shared/estudo';
 import { Icon, type IconName } from '../components/Icon';
 import { Tico } from '../components/Tico';
@@ -37,6 +38,7 @@ function Painel({ plano }: { plano: Plano }) {
           <p className="eyebrow">{dataLonga(plano.hoje)}</p>
           <h1 className="page-title">O que estudar hoje</h1>
           <p className="muted">
+            {perfil.carreira && perfil.carreira !== 'outra' ? `${carreiraDe(perfil.carreira)?.nome} · ` : ''}
             {perfil.prova}{perfil.banca ? ` · ${perfil.banca}` : ''}{diasParaProva === null && ' · sem data de prova'}
           </p>
         </div>

@@ -556,3 +556,9 @@ button.casa-item:hover, .casa-item.is-escolhido { border-color: var(--primary); 
 }
 html[data-motion='off'] :is(.casa-lugar, .casa-escolha) { animation: none; }
 @media (prefers-reduced-motion: reduce) { :is(.casa-lugar, .casa-escolha) { animation: none; } }
+
+/* Onboarding: matérias agrupadas (básicas, direito, gestão, específicas). */
+.onboarding-grupo { margin-top: 16px; }
+.onboarding-grupo legend { font-weight: 700; font-size: 0.95rem; color: var(--muted, #667085); }
+.onboarding-grupo .choice { padding: 10px 12px; }
+.onboarding-grupo .pill { margin-left: auto; }

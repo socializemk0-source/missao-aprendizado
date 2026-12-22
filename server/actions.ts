@@ -7,6 +7,7 @@
 // chegam às regras do jogo. Só o objeto validado segue adiante.
 
 import { z } from 'zod';
+import { CARREIRA_IDS } from '../content/carreiras.js';
 import { DISCIPLINAS, FASES } from '../content/trilha.js';
 import type { DisciplinaId } from '../content/types.js';
 import { BANCAS_ALVO, MINUTOS_DIA, NIVEIS_ALUNO, type NivelAluno } from '../shared/estudo.js';
@@ -54,6 +55,7 @@ const escrita = <S extends z.ZodType>(schema: S, rateLimitBucket: Bucket) =>
   ({ method: 'POST', authRequired: true, schema, rateLimitBucket, idempotent: true }) as const;
 
 const planoSchema = z.object({
+  carreira: z.preprocess(vazioParaNulo, z.enum(tupla(CARREIRA_IDS), { error: 'Carreira inválida.' }).nullable()).optional(),
   prova: z.string({ error: 'Conte qual concurso você vai prestar (até 80 letras).' }).max(200, { error: 'Conte qual concurso você vai prestar (até 80 letras).' }),
   banca: z.preprocess(vazioParaNulo, z.enum(BANCAS_ALVO, { error: 'Banca inválida.' }).nullable()).optional(),
   dataProva: z.preprocess(vazioParaNulo, z.string({ error: 'Data da prova inválida.' }).regex(/^\d{4}-\d{2}-\d{2}$/, { error: 'Data da prova inválida.' }).nullable()).optional(),
