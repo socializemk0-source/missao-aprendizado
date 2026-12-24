@@ -59,6 +59,7 @@ export const game = {
   endJogo: (id: string) => post<JogoFim>('jogo-terminar', { id }),
   casa: () => get<Casa>('casa'),
   colocarNaCasa: (item: string, lugar: string | null) => post<Casa>('casa-colocar', { item, lugar }),
+  trocarVisual: (visual: string) => post<Casa>('casa-visual', { visual }),
 };
 
 export function fonteLabel(fonte: Fonte): string {

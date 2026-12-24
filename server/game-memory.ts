@@ -47,6 +47,7 @@ export function memoryGameStore(options: { plan?: (userId: string) => Plan; name
         answersSince: async (day) => d.answers.filter((a) => a.day >= day).map((a) => ({ ...a })),
         studyProfile: async () => (d.perfil ? structuredClone(d.perfil) : null),
         saveStudyProfile: async (p) => { d.perfil = structuredClone(p); },
+        studyDays: async () => new Set(d.answers.map((a) => a.day)).size,
         casa: async () => (d.casa ? { ...d.casa } : null),
         saveCasa: async (itens) => { d.casa = { ...itens }; },
         answersOnDay: async (day) => {
@@ -64,6 +65,10 @@ export function memoryGameStore(options: { plan?: (userId: string) => Plan; name
         simulados: async (limit) => [...d.simulados].sort((a, b) => +b.startedAt - +a.startedAt).slice(0, limit).map((r) => ({ ...r })),
         simulado: async (id) => { const r = d.simulados.find((x) => x.id === id); return r ? { ...r } : null; },
         simuladosOnDay: async (day) => d.simulados.filter((r) => r.day === day).length,
+        simuladosEntregues: async () => {
+          const l = d.simulados.filter((r) => r.finishedAt);
+          return { total: l.length, melhorPct: Math.max(0, ...l.map((r) => r.pct ?? 0)) };
+        },
         createSimulado: async (row) => {
           const id = crypto.randomUUID();
           d.simulados.push({ ...row, id, finishedAt: null, acertos: null, pct: null, result: null });

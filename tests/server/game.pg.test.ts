@@ -1,6 +1,8 @@
 // O motor do jogo contra o Postgres de verdade (PG_TEST=1).
 import { describe, expect, it } from 'vitest';
 import { fase, questao } from '../../content/trilha.js';
+import { colocarNaCasa, getCasa, trocarVisual } from '../../server/casa.js';
+import { getMedidas } from '../../server/conquistas.js';
 import { answer, claimMission, getMissions, getProgress, getRanking, getTrail } from '../../server/game.js';
 
 const run = process.env.PG_TEST === '1';
@@ -45,5 +47,16 @@ describe.runIf(run)('jogo no Postgres', async () => {
     expect((await getProgress(postgresGame, u)).plan).toBe('pro');
     await db().update(profiles).set({ proUntil: new Date(Date.now() - 1000) }).where(eq(profiles.userId, u));
     expect((await getProgress(postgresGame, u)).plan).toBe('free');
+  });
+
+  it('Casa do Tico: medidas das conquistas e arrumação salvas no banco', async () => {
+    const u = id('casa');
+    await postgresProfiles.ensure({ id: u, email: null, name: 'Casa PG' });
+    expect(await getMedidas(postgresGame, u)).toMatchObject({ respostas: 0, dias: 0, simulados: 0, melhorSimulado: 0 });
+    for (const qq of fase('fase-01-1')!.questoes) await answer(postgresGame, u, { questionId: qq, choice: right(qq), mode: 'trilha' });
+    expect(await getMedidas(postgresGame, u)).toMatchObject({ respostas: fase('fase-01-1')!.questoes.length, dias: 1, fases: 1 });
+    await colocarNaCasa(postgresGame, u, 'cadeira', 'c:0:0:3');
+    await trocarVisual(postgresGame, u, 'parede-creme');
+    expect((await getCasa(postgresGame, u)).itens.find((i) => i.id === 'cadeira')).toMatchObject({ liberado: true, lugarAtual: 'c:0:0:3' });
   });
 });

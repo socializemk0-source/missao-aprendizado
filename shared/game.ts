@@ -1,6 +1,7 @@
 // Tipos trocados entre o servidor (api/game.ts) e as telas. Só tipos e
 // constantes — nada de conteúdo com gabarito vem para cá.
 
+import type { ConquistaCategoria } from './conquistas.js';
 import type { Dificuldade, DisciplinaId, Fonte } from '../content/types.js';
 
 export type Plan = 'free' | 'pro';
@@ -81,6 +82,10 @@ export interface Achievement {
   id: string;
   titulo: string;
   descricao: string;
+  categoria: ConquistaCategoria;
+  meta: number;
+  atual: number; // vai até a meta
+  premios: string[]; // o que libera na Casa do Tico (shared/casa.ts)
   conquistada: boolean;
 }
 

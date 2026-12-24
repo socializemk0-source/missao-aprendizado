@@ -49,6 +49,10 @@ cada PR).
 - `src/app/` rotas e menu · `src/auth/` login · `src/pages/` telas ·
   `src/game/` progresso e sessão de questões · `src/layouts/` moldura do app ·
   `src/lib/` cliente Supabase, `api()` e clientes de cada rota
+- `src/casa/` quarto isométrico do Tico, decoração e festa das conquistas · `shared/casa.ts` itens, medidas e regra do que cabe onde ·
+  `shared/conquistas.ts` conquistas e prêmios (nunca renomear id nem tirar prêmio) · `server/conquistas.ts` conta tudo no servidor
+- `arte/casa/` scripts do Blender que desenham quarto, móveis e Tico. Item novo: desenhar em `moveis.py`, rodar `render_moveis.py` e
+  `empacotar.py` (gera `public/casa/` e `src/casa/arte.json`) e dar o item a uma conquista
 - `content/` questões, trilha, matérias (`disciplinas.ts`), carreiras (`carreiras.ts`) e temas de redação · `content/banco/` questões
   do banco (`v2.questions`): as autorais entram como `revisao` e só chegam ao
   aluno depois que um professor aprova em `/professor` (`ativa`; ver

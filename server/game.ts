@@ -11,7 +11,7 @@ import type { DisciplinaId, Questao } from '../content/types.js';
 import { acertoPct, type QuestionSource, type QuestionStats } from './questions.js';
 import {
   HEART_REGEN_MS, MAX_HEARTS, XP_FIRST_CORRECT, XP_PHASE_BONUS,
-  type Achievement, type AnswerResult, type GameErrorCode, type JogoTipo, type Mission, type Mode, type PhaseStatus,
+  type AnswerResult, type GameErrorCode, type JogoTipo, type Mission, type Mode, type PhaseStatus,
   type Plan, type Progress, type PublicQuestion, type RankingEntry, type Session, type SubjectStats, type TrailChapter,
 } from '../shared/game.js';
 import type { AgendaRevisao, PerfilEstudo } from '../shared/estudo.js';
@@ -57,7 +57,8 @@ export interface UserTx {
   // Plano de estudos (onboarding). null = ainda não respondeu.
   studyProfile(): Promise<PerfilEstudo | null>;
   saveStudyProfile(perfil: PerfilEstudo): Promise<void>;
-  // Casa do Tico: itemId → lugar. null = nunca arrumou (vale a arrumação inicial).
+  studyDays(): Promise<number>; // em quantos dias diferentes respondeu alguma questão
+  // Casa do Tico: itemId → posição (server/casa.ts). null = nunca arrumou.
   casa(): Promise<Record<string, string> | null>;
   saveCasa(itens: Record<string, string>): Promise<void>;
   completedPhases(): Promise<Map<string, string>>; // faseId → dia em que concluiu
@@ -70,6 +71,7 @@ export interface UserTx {
   simulados(limit: number): Promise<SimuladoRow[]>; // mais recentes primeiro
   simulado(id: string): Promise<SimuladoRow | null>;
   simuladosOnDay(day: string): Promise<number>;
+  simuladosEntregues(): Promise<{ total: number; melhorPct: number }>;
   createSimulado(row: NewSimulado): Promise<string>;
   finishSimulado(id: string, done: { finishedAt: Date; acertos: number; pct: number; result: SimuladoStored }): Promise<void>;
   // Rodadas dos jogos (server/minigames.ts).
@@ -501,31 +503,7 @@ export async function claimMission(store: GameStore, userId: string, missionId: 
   });
 }
 
-// ---------------------------------------------------------------- Conquistas, disciplinas, ranking
-export async function getAchievements(store: GameStore, userId: string, now = new Date()): Promise<Achievement[]> {
-  return store.withUser(userId, async (tx) => {
-    const stats = await loadStats(tx, now);
-    const done = await tx.completedPhases();
-    const states = [...(await tx.questionStates()).values()];
-    const dominated = states.filter((s) => s.everCorrect).length;
-    const corrected = states.filter((s) => s.everCorrect && s.timesWrong > 0).length;
-    const chapterDone = TRILHA.some((c) => c.fases.every((f) => done.has(f.id)));
-    const list: [string, string, string, boolean][] = [
-      ['primeira-fase', 'Primeiro passo', 'Conclua sua primeira fase.', done.size >= 1],
-      ['capitulo', 'Capítulo fechado', 'Conclua todas as fases de um capítulo.', chapterDone],
-      ['cinco-fases', 'Embalado', 'Conclua 5 fases.', done.size >= 5],
-      ['sequencia-3', 'Constância', 'Estude 3 dias seguidos.', stats.bestStreak >= 3],
-      ['sequencia-7', 'Uma semana firme', 'Estude 7 dias seguidos.', stats.bestStreak >= 7],
-      ['xp-100', 'Cem de XP', 'Junte 100 XP.', stats.xp >= 100],
-      ['xp-500', 'Quinhentos de XP', 'Junte 500 XP.', stats.xp >= 500],
-      ['dominadas-25', 'Afiado', 'Domine 25 questões.', dominated >= 25],
-      ['revisor', 'Aprendi com o erro', 'Acerte 5 questões que você tinha errado.', corrected >= 5],
-      ['trilha-completa', 'Trilha completa', 'Conclua todas as fases da trilha.', done.size === FASES.length],
-    ];
-    return list.map(([id, titulo, descricao, conquistada]) => ({ id, titulo, descricao, conquistada }));
-  });
-}
-
+// ---------------------------------------------------------------- Disciplinas e ranking (conquistas: server/conquistas.ts)
 // Matérias com questão (trilha ou banco) ou que estão no plano do aluno.
 export async function getSubjects(store: GameStore, userId: string): Promise<SubjectStats[]> {
   const catalogo = await store.questions.catalog();

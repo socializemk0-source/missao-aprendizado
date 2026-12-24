@@ -8,6 +8,7 @@ import { Tico } from '../components/Tico';
 import { useAoAparecer } from '../lib/usar-visto';
 import { DesafioDoDia } from './landing/DesafioDoDia';
 import { LeadForm } from './landing/LeadForm';
+import { CasaNaLanding } from './landing/CasaNaLanding';
 
 const BANCAS = ['Cebraspe', 'FGV', 'FCC', 'Vunesp', 'Cesgranrio'];
 
@@ -142,6 +143,9 @@ export function Landing() {
             ))}
           </ol>
         </section>
+
+        {/* A casa do Tico: o quarto de verdade, carregado só quando aparece na tela. */}
+        <CasaNaLanding />
 
         {/* 5. Recursos */}
         <section className="lp-section" id="recursos" aria-labelledby="features-title">

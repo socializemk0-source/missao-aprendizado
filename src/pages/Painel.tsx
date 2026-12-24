@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Icon } from '../components/Icon';
 import { Tico } from '../components/Tico';
+import { ListaConquistas } from '../casa/Conquistas';
 import { useProgress } from '../game/ProgressProvider';
 import { LoadState, useLoad } from '../game/useLoad';
 import { game } from '../lib/game';
@@ -87,18 +87,9 @@ export function Conquistas() {
   return (
     <>
       <PageHead eyebrow="Conquistas" title={`${done} de ${loaded.data?.conquistas.length ?? '…'} conquistadas`} />
-      <p className="muted">Cada conquista libera um item para a <Link to="/casa">Casa do Tico</Link>.</p>
+      <p className="muted">Cada conquista libera móveis, pisos e paredes para a <Link to="/casa">Casa do Tico</Link>.</p>
       <LoadState loaded={loaded}>
-        <ul className="badge-grid">
-          {loaded.data?.conquistas.map((c) => (
-            <li key={c.id} className={`card badge ${c.conquistada ? 'is-earned' : ''}`}>
-              <span className="badge-icon" aria-hidden="true"><Icon name={c.conquistada ? 'medal' : 'star'} /></span>
-              <strong>{c.titulo}</strong>
-              <span className="muted">{c.descricao}</span>
-              <span className="visually-hidden">{c.conquistada ? 'Conquistada' : 'Ainda não conquistada'}</span>
-            </li>
-          ))}
-        </ul>
+        {loaded.data && <ListaConquistas conquistas={loaded.data.conquistas} />}
       </LoadState>
     </>
   );

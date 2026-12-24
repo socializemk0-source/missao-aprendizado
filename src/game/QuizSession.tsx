@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import type { AnswerResult, Session } from '../../shared/game';
 import { Confetti } from '../components/Confetti';
+import { Suspense, lazy } from 'react';
 import { FocusToggle } from '../components/FocusToggle';
 import { Icon } from '../components/Icon';
 import { Tico } from '../components/Tico';
@@ -14,6 +15,8 @@ import { fonteLabel, game, timeUntil } from '../lib/game';
 import { play } from '../lib/sound';
 import { useProgress } from './ProgressProvider';
 import { Enunciado } from './Enunciado';
+
+const FestaConquistas = lazy(() => import('../casa/Conquistas').then((m) => ({ default: m.FestaConquistas })));
 
 interface Summary { answered: number; correct: number; xp: number; phaseDone: AnswerResult['faseConcluida'] }
 
@@ -131,6 +134,7 @@ export function QuizSession({ session, timeLimitSec, exitTo = '/jogar', nextLabe
     return (
       <div className="quiz-end card" role="status">
         {celebrate && <Confetti />}
+        {summary.answered > 0 && <Suspense fallback={null}><FestaConquistas /></Suspense>}
         <Tico pose={summary.phaseDone || perfect ? 'comemorando' : 'joinha'} className="quiz-end-tico" />
         <h2>{summary.phaseDone ? 'Fase concluída!' : timeLimitSec && secondsLeft === 0 ? 'Tempo esgotado!' : 'Sessão concluída!'}</h2>
         {summary.answered === 0 ? (

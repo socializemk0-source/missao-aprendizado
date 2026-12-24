@@ -9,7 +9,7 @@
 //        jogo-iniciar { tipo, disciplina? } | jogo-jogada { id, ...jogada }
 //        jogo-terminar { id }
 //        plano-salvar { prova, banca, dataProva, minutosDia, nivel, disciplinas }
-//        casa-colocar { item, lugar | null }
+//        casa-colocar { item, lugar | null } · casa-visual { visual }
 //
 // As ações, os parâmetros (zod), o limite e quem exige Idempotency-Key estão
 // em server/actions.ts. Todo POST exige o header Idempotency-Key (uuid):
@@ -23,7 +23,7 @@
 import { authenticate, type VerifyToken } from '../server/auth.js';
 import { actionSpec, BUCKETS, isAction, parseParams, type ParsedAction } from '../server/actions.js';
 import {
-  GameError, answer, claimMission, getAchievements, getChallengeSession, getMissions, getPhaseSession,
+  GameError, answer, claimMission, getChallengeSession, getMissions, getPhaseSession,
   getPracticeSession, getProgress, getRanking, getReviewSession, getSubjects, getTrail, studyDay, type GameStore,
 } from '../server/game.js';
 import { postgresGame } from '../server/game-pg.js';
@@ -31,7 +31,8 @@ import { header, jsonBody, methodNotAllowed, type ApiRequest, type ApiResponse }
 import { hashPedido, memoryIdempotency, postgresIdempotency, type IdempotencyStore } from '../server/idempotencia.js';
 import { clientIp, limitar, limitarIp, postgresLimiter, type RateLimiter } from '../server/limite.js';
 import { responderCaptcha, verifyTurnstile, type VerifyTurnstile } from '../server/turnstile.js';
-import { colocarNaCasa, getCasa } from '../server/casa.js';
+import { colocarNaCasa, getCasa, trocarVisual } from '../server/casa.js';
+import { getAchievements } from '../server/conquistas.js';
 import { getDominio, getPlano, parsePerfilEstudo, saveStudyProfile } from '../server/estudo.js';
 import { getJogos, jogar, startJogo, terminarJogo } from '../server/minigames.js';
 import { deliverSimulado, getSimulado, getSimuladoOptions, parseSimuladoInput, startSimulado } from '../server/simulado.js';
@@ -70,6 +71,7 @@ async function executar(store: GameStore, userId: string, p: ParsedAction, now: 
     case 'plano': return getPlano(store, userId, now);
     case 'casa': return getCasa(store, userId, now);
     case 'casa-colocar': return colocarNaCasa(store, userId, p.params.item, p.params.lugar, now);
+    case 'casa-visual': return trocarVisual(store, userId, p.params.visual, now);
     case 'responder': return answer(store, userId, p.params, now);
     case 'resgatar': return claimMission(store, userId, p.params.missionId, now);
     case 'simulado-iniciar': {
