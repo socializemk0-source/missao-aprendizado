@@ -5,12 +5,13 @@
 // O acesso ao banco passa pela interface GameStore: Postgres em produção
 // (server/game-pg.ts), memória nos testes e na demonstração.
 
+import { isDisciplina } from '../content/disciplinas.js';
 import { CAPITULOS_GRATIS, DISCIPLINAS, FASES, QUESTOES, TRILHA, fase, faseDaQuestao, questao, nomeDisciplina } from '../content/trilha.js';
 import type { DisciplinaId, Questao } from '../content/types.js';
 import { acertoPct, type QuestionSource, type QuestionStats } from './questions.js';
 import {
-  HEART_REGEN_MS, MAX_HEARTS, XP_FIRST_CORRECT, XP_PHASE_BONUS,
-  type Achievement, type AnswerResult, type GameErrorCode, type JogoTipo, type Mission, type Mode, type PhaseStatus,
+  BAU_MISSOES, BAU_XP, HEART_REGEN_MS, MAX_HEARTS, XP_FIRST_CORRECT, XP_PHASE_BONUS,
+  type AnswerResult, type Bau, type GameErrorCode, type JogoTipo, type Mission, type Mode, type PhaseStatus,
   type Plan, type Progress, type PublicQuestion, type RankingEntry, type Session, type SubjectStats, type TrailChapter,
 } from '../shared/game.js';
 import type { AgendaRevisao, PerfilEstudo } from '../shared/estudo.js';
@@ -56,7 +57,8 @@ export interface UserTx {
   // Plano de estudos (onboarding). null = ainda não respondeu.
   studyProfile(): Promise<PerfilEstudo | null>;
   saveStudyProfile(perfil: PerfilEstudo): Promise<void>;
-  // Casa do Tico: itemId → lugar. null = nunca arrumou (vale a arrumação inicial).
+  studyDays(): Promise<number>; // em quantos dias diferentes respondeu alguma questão
+  // Casa do Tico: itemId → posição (server/casa.ts). null = nunca arrumou.
   casa(): Promise<Record<string, string> | null>;
   saveCasa(itens: Record<string, string>): Promise<void>;
   completedPhases(): Promise<Map<string, string>>; // faseId → dia em que concluiu
@@ -69,6 +71,7 @@ export interface UserTx {
   simulados(limit: number): Promise<SimuladoRow[]>; // mais recentes primeiro
   simulado(id: string): Promise<SimuladoRow | null>;
   simuladosOnDay(day: string): Promise<number>;
+  simuladosEntregues(): Promise<{ total: number; melhorPct: number }>;
   createSimulado(row: NewSimulado): Promise<string>;
   finishSimulado(id: string, done: { finishedAt: Date; acertos: number; pct: number; result: SimuladoStored }): Promise<void>;
   // Rodadas dos jogos (server/minigames.ts).
@@ -304,8 +307,8 @@ export async function answer(
       const status = phaseStatusMap(done, plan).get(f.id);
       if (status === 'pro' || (reviewing && !reviewAllowed(q.id, plan))) throw new GameError('PLANO_PRO', 403, 'Este capítulo é do plano PRO.');
       if (!isOpen(status) && !reviewing) throw new GameError('FASE_BLOQUEADA', 403, 'Conclua a fase anterior para abrir esta.');
-    } else if (!reviewing) {
-      // Questão do banco (fora da trilha): chega pelo simulado e volta na revisão.
+    } else if (!reviewing && input.mode !== 'pratica') {
+      // Questão do banco (fora da trilha): chega pela prática ou pelo simulado e volta na revisão.
       throw new GameError('QUESTAO_INEXISTENTE', 404, 'Questão não encontrada.');
     }
 
@@ -330,6 +333,7 @@ export async function answer(
     }
 
     const today = studyDay(now);
+    const primeiraDoDia = stats.lastStudyDay !== today;
     stats = touchStreak(stats, today);
 
     const state = aposResposta(prev, q.id, correct, today, now);
@@ -348,7 +352,7 @@ export async function answer(
 
     stats = { ...stats, xp: stats.xp + xpGanho };
     await tx.saveStats(stats);
-    return { correct, correta: q.correta, explicacao: q.explicacao, xpGanho, faseConcluida, progress: toProgress(stats, plan, now) };
+    return { correct, correta: q.correta, explicacao: q.explicacao, xpGanho, faseConcluida, primeiraDoDia, progress: toProgress(stats, plan, now) };
   });
   return { ...result, acerto: acertoPct((await store.questionStats([q.id])).get(q.id)) };
 }
@@ -397,20 +401,59 @@ export function agendaRevisao(states: Iterable<QuestionState>, today: string): A
   return agenda;
 }
 
-export async function getPracticeSession(store: GameStore, userId: string, disciplina: DisciplinaId, limit = 10): Promise<Session> {
-  if (!DISCIPLINAS.some((d) => d.id === disciplina)) throw new GameError('ACAO_INVALIDA', 400, 'Disciplina inválida.');
-  return store.withUser(userId, async (tx) => {
+// Questões do banco (fora da trilha) que o aluno pode praticar: todas as
+// ativas da matéria. As de capítulo PRO da trilha não entram no grátis.
+async function bancoDaMateria(store: GameStore, disciplina: DisciplinaId, plan: Plan): Promise<string[]> {
+  return (await store.questions.catalog())
+    .filter((c) => c.disciplina === disciplina && !faseDaQuestao(c.id) && (plan === 'pro' || !c.pro))
+    .map((c) => c.id);
+}
+
+// Prática: primeiro o que o aluno ainda não domina, uma questão da trilha
+// aberta e uma do banco de provas por vez (no banco, sorteadas, com as nunca
+// respondidas antes). As dominadas só entram para completar a sessão: senão
+// quem já abriu muitas fases veria sempre as mesmas e nunca o banco.
+export async function getPracticeSession(store: GameStore, userId: string, disciplina: DisciplinaId, limit = 10, random = Math.random): Promise<Session> {
+  if (!isDisciplina(disciplina)) throw new GameError('ACAO_INVALIDA', 400, 'Disciplina inválida.');
+  const { ids, doBanco } = await store.withUser(userId, async (tx) => {
     const open = await openQuestionIds(tx);
     const states = await tx.questionStates();
-    // Primeiro o que ainda não domina, depois o resto.
-    const pool = QUESTOES.filter((q) => q.disciplina === disciplina && open.has(q.id))
-      .sort((a, b) => Number(Boolean(states.get(a.id)?.everCorrect)) - Number(Boolean(states.get(b.id)?.everCorrect)));
-    if (pool.length === 0) throw new GameError('SEM_CONTEUDO', 404, 'Abra a primeira fase desta disciplina na trilha para praticar.');
-    return {
-      mode: 'pratica', faseId: null, titulo: `Praticar ${nomeDisciplina(disciplina)}`,
-      subtitulo: 'Questões das fases que você já abriu', questoes: pool.slice(0, limit).map(toPublic),
-    };
+    const dominada = (id: string) => Boolean(states.get(id)?.everCorrect);
+    const pendente = (id: string) => !dominada(id);
+    const trilha = QUESTOES.filter((q) => q.disciplina === disciplina && open.has(q.id)).map((q) => q.id);
+    const banco = embaralhar(await bancoDaMateria(store, disciplina, await tx.plan()), random)
+      .sort((a, b) => Number(states.has(a)) - Number(states.has(b)));
+    const ordem = [
+      ...intercalar(trilha.filter(pendente), banco.filter(pendente)),
+      ...intercalar(trilha.filter(dominada), banco.filter(dominada)),
+    ];
+    return { ids: ordem.slice(0, limit), doBanco: banco.length > 0 };
   });
+  if (ids.length === 0) {
+    throw new GameError('SEM_CONTEUDO', 404, FASES.some((f) => f.capitulo.disciplina === disciplina)
+      ? 'Abra a primeira fase desta disciplina na trilha para praticar.'
+      : 'Ainda não há questões desta matéria liberadas. Em breve!');
+  }
+  const found = await store.questions.get(ids);
+  return {
+    mode: 'pratica', faseId: null, titulo: `Praticar ${nomeDisciplina(disciplina)}`,
+    subtitulo: doBanco ? 'Questões da trilha e do banco de provas' : 'Questões das fases que você já abriu',
+    questoes: ids.flatMap((id) => (found.has(id) ? [toPublic(found.get(id)!)] : [])),
+  };
+}
+
+// a1, b1, a2, b2…; quando uma lista acaba, segue a outra.
+function intercalar<T>(a: T[], b: T[]): T[] {
+  return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [...a.slice(i, i + 1), ...b.slice(i, i + 1)]).flat();
+}
+
+function embaralhar<T>(list: T[], random: () => number): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
 }
 
 export async function getChallengeSession(store: GameStore, userId: string, random = Math.random, size = 10): Promise<Session> {
@@ -471,45 +514,58 @@ export async function claimMission(store: GameStore, userId: string, missionId: 
   });
 }
 
-// ---------------------------------------------------------------- Conquistas, disciplinas, ranking
-export async function getAchievements(store: GameStore, userId: string, now = new Date()): Promise<Achievement[]> {
+// Baú do dia. Fica guardado junto das missões resgatadas, com um id próprio.
+const BAU_ID = 'bau';
+
+async function bauDoDia(tx: UserTx, day: string): Promise<Bau> {
+  const numbers = await dayNumbers(tx, day);
+  const feitas = Math.min(BAU_MISSOES, MISSIONS.filter((m) => m.measure(numbers) >= m.meta).length);
+  const aberto = (await tx.claimedMissions(day)).has(BAU_ID);
+  return { estado: aberto ? 'aberto' : feitas >= BAU_MISSOES ? 'pronto' : 'fechado', feitas, precisa: BAU_MISSOES };
+}
+
+export async function getBau(store: GameStore, userId: string, now = new Date()): Promise<Bau> {
+  return store.withUser(userId, (tx) => bauDoDia(tx, studyDay(now)));
+}
+
+export async function abrirBau(store: GameStore, userId: string, now = new Date(), random = Math.random): Promise<{ xpGanho: number; progress: Progress }> {
+  const day = studyDay(now);
   return store.withUser(userId, async (tx) => {
+    const { estado } = await bauDoDia(tx, day);
+    if (estado === 'aberto') throw new GameError('MISSAO_RESGATADA', 409, 'Você já abriu o baú de hoje. Amanhã tem outro.');
+    if (estado === 'fechado') throw new GameError('MISSAO_INCOMPLETA', 409, `Complete ${BAU_MISSOES} missões do dia para abrir o baú.`);
+    await tx.claimMission(day, BAU_ID);
+    const xpGanho = BAU_XP[Math.floor(random() * BAU_XP.length)] ?? BAU_XP[0];
     const stats = await loadStats(tx, now);
-    const done = await tx.completedPhases();
-    const states = [...(await tx.questionStates()).values()];
-    const dominated = states.filter((s) => s.everCorrect).length;
-    const corrected = states.filter((s) => s.everCorrect && s.timesWrong > 0).length;
-    const chapterDone = TRILHA.some((c) => c.fases.every((f) => done.has(f.id)));
-    const list: [string, string, string, boolean][] = [
-      ['primeira-fase', 'Primeiro passo', 'Conclua sua primeira fase.', done.size >= 1],
-      ['capitulo', 'Capítulo fechado', 'Conclua todas as fases de um capítulo.', chapterDone],
-      ['cinco-fases', 'Embalado', 'Conclua 5 fases.', done.size >= 5],
-      ['sequencia-3', 'Constância', 'Estude 3 dias seguidos.', stats.bestStreak >= 3],
-      ['sequencia-7', 'Uma semana firme', 'Estude 7 dias seguidos.', stats.bestStreak >= 7],
-      ['xp-100', 'Cem de XP', 'Junte 100 XP.', stats.xp >= 100],
-      ['xp-500', 'Quinhentos de XP', 'Junte 500 XP.', stats.xp >= 500],
-      ['dominadas-25', 'Afiado', 'Domine 25 questões.', dominated >= 25],
-      ['revisor', 'Aprendi com o erro', 'Acerte 5 questões que você tinha errado.', corrected >= 5],
-      ['trilha-completa', 'Trilha completa', 'Conclua todas as fases da trilha.', done.size === FASES.length],
-    ];
-    return list.map(([id, titulo, descricao, conquistada]) => ({ id, titulo, descricao, conquistada }));
+    const next = { ...stats, xp: stats.xp + xpGanho };
+    await tx.saveStats(next);
+    return { xpGanho, progress: toProgress(next, await tx.plan(), now) };
   });
 }
 
+// ---------------------------------------------------------------- Disciplinas e ranking (conquistas: server/conquistas.ts)
+// Matérias com questão (trilha ou banco) ou que estão no plano do aluno.
 export async function getSubjects(store: GameStore, userId: string): Promise<SubjectStats[]> {
+  const catalogo = await store.questions.catalog();
   return store.withUser(userId, async (tx) => {
+    const plan = await tx.plan();
     const open = await openQuestionIds(tx);
     const states = await tx.questionStates();
-    return DISCIPLINAS.map((d) => {
-      const all = QUESTOES.filter((q) => q.disciplina === d.id);
-      return {
+    const doPlano = new Set((await tx.studyProfile())?.disciplinas ?? []);
+    return DISCIPLINAS.flatMap((d) => {
+      const trilha = QUESTOES.filter((q) => q.disciplina === d.id).map((q) => q.id);
+      const banco = catalogo.filter((c) => c.disciplina === d.id && !faseDaQuestao(c.id) && (plan === 'pro' || !c.pro)).map((c) => c.id);
+      const all = [...trilha, ...banco];
+      if (all.length === 0 && !doPlano.has(d.id)) return [];
+      return [{
         disciplina: d.id,
         nome: d.nome,
+        noPlano: doPlano.has(d.id),
         total: all.length,
-        liberadas: all.filter((q) => open.has(q.id)).length,
-        dominadas: all.filter((q) => states.get(q.id)?.everCorrect).length,
-        pendentes: all.filter((q) => states.get(q.id) && !states.get(q.id)!.lastCorrect).length,
-      };
+        liberadas: trilha.filter((id) => open.has(id)).length + banco.length,
+        dominadas: all.filter((id) => states.get(id)?.everCorrect).length,
+        pendentes: all.filter((id) => states.get(id) && !states.get(id)!.lastCorrect).length,
+      }];
     });
   });
 }

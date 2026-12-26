@@ -7,15 +7,12 @@ import { IMPROBIDADE } from './questoes/improbidade.js';
 import { INFORMATICA } from './questoes/informatica.js';
 import { PORTUGUES } from './questoes/portugues.js';
 import { RLM } from './questoes/rlm.js';
-import type { Capitulo, Disciplina, DisciplinaId, Fase, Questao } from './types.js';
+import { DISCIPLINAS, nomeDisciplina } from './disciplinas.js';
+import type { Capitulo, Disciplina, Fase, Questao } from './types.js';
 
-export const DISCIPLINAS: Disciplina[] = [
-  { id: 'portugues', nome: 'Português' },
-  { id: 'rlm', nome: 'Raciocínio Lógico' },
-  { id: 'informatica', nome: 'Informática' },
-  { id: 'constitucional', nome: 'Direito Constitucional' },
-  { id: 'administrativo', nome: 'Direito Administrativo' },
-];
+// Todas as matérias do app (content/disciplinas.ts); a trilha cobre as
+// DISCIPLINAS_TRILHA. As outras chegam ao aluno pelo banco de questões.
+export { DISCIPLINAS, nomeDisciplina };
 
 const ids = (prefix: string) => [1, 2, 3, 4].map((n) => `${prefix}-${n}`);
 const range = (prefix: string, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `${prefix}-${from + i}`);
@@ -146,6 +143,5 @@ export function faseDaQuestao(questaoId: string): FaseNaTrilha | undefined {
   return fasePorQuestao.get(questaoId);
 }
 
-export function nomeDisciplina(id: DisciplinaId): string {
-  return DISCIPLINAS.find((d) => d.id === id)?.nome ?? id;
-}
+// Matérias que têm capítulo na trilha, na ordem em que aparecem nela.
+export const DISCIPLINAS_TRILHA: Disciplina[] = DISCIPLINAS.filter((d) => TRILHA.some((c) => c.disciplina === d.id));

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync, readdirSync } from 'node:fs';
 import userEvent from '@testing-library/user-event';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +39,34 @@ describe('página inicial', () => {
     expect(router.state.location.pathname).toBe('/');
     expect(screen.getAllByRole('link', { name: 'Continuar minha trilha' })[0]).toHaveAttribute('href', '/jogar');
     expect(screen.queryByRole('link', { name: 'Entrar' })).toBeNull();
+  });
+
+  it('link com #desafio (o que o aluno compartilha) abre já no desafio; sem âncora, fica no topo', () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) { rolar(this.id); };
+    renderAt('/', { status: 'signedOut' });
+    expect(rolar).not.toHaveBeenCalled();
+    cleanup();
+    renderAt('/?utm_source=desafio&utm_medium=compartilhar#desafio', { status: 'signedOut' });
+    expect(rolar).toHaveBeenCalledWith('desafio');
+  });
+
+  it('conta que já há questões de provas oficiais, com um número que o banco confirma', () => {
+    renderAt('/', { status: 'signedOut' });
+    expect(screen.queryByText(/Hoje são questões autorais/)).toBeNull();
+    expect(screen.getAllByText(/Mais de 1\.200 questões de provas oficiais/).length).toBeGreaterThan(0);
+    const pasta = 'content/banco';
+    const oficiais = readdirSync(pasta).filter((f) => f.endsWith('.json')).flatMap((f) => {
+      const j = JSON.parse(readFileSync(`${pasta}/${f}`, 'utf8')) as unknown;
+      return (Array.isArray(j) ? j : (j as { questoes?: unknown[] }).questoes ?? []) as { fonte?: { tipo?: string } }[];
+    }).filter((q) => q.fonte?.tipo === 'oficial');
+    expect(oficiais.length).toBeGreaterThanOrEqual(1200);
+  });
+
+  it('planos dizem o limite de simulados do grátis e do PRO', () => {
+    renderAt('/', { status: 'signedOut' });
+    expect(screen.getByText('1 simulado por dia')).toBeInTheDocument();
+    expect(screen.getByText('Simulados ilimitados')).toBeInTheDocument();
   });
 
   // Sem o /api/desafio (servidor fora do ar), a questão de demonstração aparece no lugar.

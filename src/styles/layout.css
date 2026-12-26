@@ -34,7 +34,7 @@
 }
 .topbar-home { display: inline-flex; align-items: center; gap: 8px; color: var(--link); text-decoration: none; font-weight: 700; }
 .topbar-stats { display: flex; align-items: center; gap: 16px; }
-.stat { display: inline-flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; }
+.stat { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; }
 .stat small { font-size: 12px; color: var(--muted-fg); font-weight: 700; }
 .stat-flame { color: var(--orange); }
 .stat-star { color: var(--gold); }
@@ -69,6 +69,7 @@
   .topbar { padding: 0 16px; height: 64px; }
   .topbar-home span { display: none; }
   .stat small { display: none; }
+  .topbar-stats { gap: 10px; }
   .content { padding: 18px 16px 40px; }
   .hero { flex-direction: column-reverse; text-align: center; padding: 20px; }
   .hero .tico { width: 130px; }

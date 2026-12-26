@@ -12,7 +12,7 @@ describe.runIf(run)('plano de estudos no Postgres', async () => {
   const id = (s: string) => `pg-estudo-${Date.now()}-${s}`;
   const T0 = new Date('2026-10-01T15:00:00Z');
   const D1 = new Date('2026-10-02T15:00:00Z');
-  const perfil: PerfilEstudo = { prova: 'TJ — Escrevente', banca: 'Vunesp', dataProva: '2026-11-20', minutosDia: 60, nivel: 'avancado', disciplinas: ['portugues', 'informatica'] };
+  const perfil: PerfilEstudo = { carreira: 'tribunais', prova: 'TJ — Escrevente', banca: 'Vunesp', dataProva: '2026-11-20', minutosDia: 60, nivel: 'avancado', disciplinas: ['portugues', 'informatica'] };
 
   it('grava e lê o perfil (e atualiza na 2ª vez); outro aluno continua sem plano', async () => {
     const u = id('a');

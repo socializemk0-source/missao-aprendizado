@@ -1,7 +1,7 @@
 // Telas que abrem uma sessão de questões: fase da trilha, revisão e
 // prática por disciplina (o desafio relâmpago usa SessionScreen em Jogos).
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import type { AgendaRevisao } from '../../shared/estudo';
 import type { Session } from '../../shared/game';
@@ -56,7 +56,8 @@ export function Fase() {
 
 export function Praticar() {
   const { disciplina = '' } = useParams();
-  return <SessionScreen load={() => game.practice(disciplina)} deps={[disciplina]} exitTo="/disciplinas" />;
+  const [rodada, setRodada] = useState(0);
+  return <SessionScreen load={() => game.practice(disciplina)} deps={[disciplina, rodada]} exitTo="/disciplinas" nextLabel="Praticar mais" onNext={() => setRodada((n) => n + 1)} />;
 }
 
 export function Revisar() {

@@ -8,7 +8,9 @@
 
 export type Banca = 'Cebraspe' | 'FGV' | 'FCC' | 'Vunesp' | 'Cesgranrio';
 
-export type DisciplinaId = 'portugues' | 'rlm' | 'informatica' | 'constitucional' | 'administrativo';
+// Id de uma matéria de content/disciplinas.ts (texto: a lista cresce com o
+// banco de questões; quem confere se o id existe é isDisciplina()).
+export type DisciplinaId = string;
 
 // 1 fácil · 2 média · 3 difícil. É a estimativa de quem escreveu/importou;
 // com respostas suficientes, vale o % de acerto real (server/questions.ts).
@@ -50,4 +52,5 @@ export interface Capitulo {
 export interface Disciplina {
   id: DisciplinaId;
   nome: string;
+  grupo: 'basicas' | 'direito' | 'gestao' | 'especificas';
 }

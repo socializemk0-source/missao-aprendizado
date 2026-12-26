@@ -8,7 +8,7 @@
 // por dia. Jogo não gasta vida; rodada completa conta como dia de estudo.
 
 import { AFIRMACOES, GLOSSARIO, letras, type Termo } from '../content/jogos.js';
-import { DISCIPLINAS } from '../content/trilha.js';
+import { DISCIPLINAS_JOGOS } from '../content/jogos.js';
 import type { DisciplinaId } from '../content/types.js';
 import {
   CACA_TAMANHO, JOGOS, JOGO_RECORDE_MAIOR, JOGO_RODADAS_COM_XP, JOGO_XP, MEMORIA_PARES, RADAR_TAMANHO,
@@ -39,7 +39,7 @@ function lerTipo(tipo: unknown): JogoTipo {
 
 function lerDisciplina(d: unknown): DisciplinaId | null {
   if (d === null || d === undefined || d === '') return null;
-  if (!DISCIPLINAS.some((x) => x.id === d)) throw invalida('Matéria inválida.');
+  if (!DISCIPLINAS_JOGOS.includes(d as DisciplinaId)) throw invalida('Matéria inválida.');
   return d as DisciplinaId;
 }
 

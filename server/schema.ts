@@ -180,6 +180,7 @@ export const casaTico = v2.table('casa_tico', {
 // ---- Plano de estudos (migração 0011) ----
 export const studyPlans = v2.table('study_plans', {
   userId: text('user_id').primaryKey(),
+  carreira: text('carreira'), // content/carreiras.ts; null = plano salvo antes das carreiras
   prova: text('prova').notNull(),
   banca: text('banca'),
   dataProva: date('data_prova', { mode: 'string' }),

@@ -2,13 +2,18 @@
 // falta. Tudo vem calculado do servidor (game.plano); sem plano, leva ao
 // onboarding.
 
+import { Suspense, lazy } from 'react';
 import { Link, Navigate } from 'react-router';
+import { carreira as carreiraDe } from '../../content/carreiras';
 import type { Plano, Tarefa, TarefaTipo } from '../../shared/estudo';
 import { Icon, type IconName } from '../components/Icon';
 import { Tico } from '../components/Tico';
+import { BauDeHoje } from '../game/Bau';
 import { LoadState, useLoad } from '../game/useLoad';
 import { game } from '../lib/game';
 import { Bar } from './Painel';
+
+const QuartoDeHoje = lazy(() => import('../casa/QuartoDeHoje').then((m) => ({ default: m.QuartoDeHoje })));
 
 const ICONE: Record<TarefaTipo, IconName> = { revisar: 'rotate', trilha: 'compass', praticar: 'book', simulado: 'clipboard' };
 
@@ -37,11 +42,14 @@ function Painel({ plano }: { plano: Plano }) {
           <p className="eyebrow">{dataLonga(plano.hoje)}</p>
           <h1 className="page-title">O que estudar hoje</h1>
           <p className="muted">
+            {perfil.carreira && perfil.carreira !== 'outra' ? `${carreiraDe(perfil.carreira)?.nome} · ` : ''}
             {perfil.prova}{perfil.banca ? ` · ${perfil.banca}` : ''}{diasParaProva === null && ' · sem data de prova'}
           </p>
         </div>
         <Link to="/comecar" className="btn btn-secondary btn-sm">Ajustar plano</Link>
       </header>
+
+      <Suspense fallback={<div className="quarto-hoje-espera" />}><QuartoDeHoje /></Suspense>
 
       {diasParaProva !== null && (
         <p className="hoje-contagem" role="note" aria-label="Contagem para a prova">
@@ -64,6 +72,8 @@ function Painel({ plano }: { plano: Plano }) {
         </div>
         <Bar value={Math.min(plano.feitasHoje, plano.metaQuestoes)} max={plano.metaQuestoes} label={`Meta do dia: ${plano.feitasHoje} de ${plano.metaQuestoes} questões`} />
       </section>
+
+      <BauDeHoje />
 
       <ul className="list-cards hoje-tarefas" aria-label="Tarefas de hoje">
         {plano.tarefas.map((t) => <TarefaCard key={t.id} tarefa={t} />)}

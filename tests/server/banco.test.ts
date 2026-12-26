@@ -3,6 +3,7 @@
 // status 'revisao', e só chegam ao aluno quando um professor muda para 'ativa'.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { DISCIPLINA_IDS } from '../../content/disciplinas.js';
 import { QUESTOES } from '../../content/trilha.js';
 import type { Questao } from '../../content/types.js';
 import lotes from '../../content/banco/lotes.json';
@@ -13,7 +14,7 @@ const porArquivo = new Map<string, Item[]>(
   lotes.flatMap((l) => l.arquivos).map((f) => [f, JSON.parse(readFileSync(`content/banco/${f}`, 'utf8')) as Item[]]),
 );
 const itens = [...porArquivo.values()].flat();
-const DISCIPLINAS = ['portugues', 'rlm', 'informatica', 'constitucional', 'administrativo'];
+const DISCIPLINAS = DISCIPLINA_IDS;
 const ESTILOS = ['Cebraspe', 'FGV', 'FCC', 'Vunesp', 'Cesgranrio'];
 
 // Trincas de palavras (enunciado + alternativas), para achar questões quase iguais.

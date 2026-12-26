@@ -18,7 +18,7 @@ const tokenSession = { ...session, access_token: 'ok:u1' } as typeof session;
 const signedIn = { status: 'signedIn' as const, session: tokenSession, me };
 
 const PERFIL: PerfilEstudo = {
-  prova: 'INSS — Técnico do Seguro Social', banca: 'Cebraspe', dataProva: null,
+  carreira: 'administrativa', prova: 'INSS — Técnico do Seguro Social', banca: 'Cebraspe', dataProva: null,
   minutosDia: 30, nivel: 'iniciante', disciplinas: ['portugues', 'rlm'],
 };
 
@@ -35,15 +35,21 @@ const errar = (store: ReturnType<typeof memoryGameStore>, id: string) =>
 afterEach(cleanup);
 
 describe('onboarding', () => {
-  it('sem plano, "Hoje" leva ao onboarding; 5 passos montam o plano e voltam para "Hoje"', async () => {
+  it('sem plano, "Hoje" leva ao onboarding; 6 passos montam o plano e voltam para "Hoje"', async () => {
     const store = setup();
     const user = userEvent.setup();
     const { router } = renderAt('/hoje', signedIn, { progress: true });
-    expect(await screen.findByRole('heading', { name: 'Qual concurso você vai prestar?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Qual é a sua área?' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/comecar');
-    expect(screen.getByText(/Passo 1 de 5/)).toBeInTheDocument();
+    expect(screen.getByText(/Passo 1 de 6/)).toBeInTheDocument();
 
     // não avança sem responder
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolha a área');
+    await user.click(screen.getByRole('radio', { name: /Tribunais e Ministério Público/ }));
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+
+    expect(screen.getByRole('heading', { name: 'Qual concurso você vai prestar?' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Conte qual concurso');
 
@@ -63,20 +69,23 @@ describe('onboarding', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(screen.getByRole('heading', { name: 'Quais matérias caem na sua prova?' })).toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: 'Direito Constitucional' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Direito Administrativo' }));
+    // a carreira já marcou as matérias típicas de tribunais; o aluno tira duas
+    expect(screen.getByRole('checkbox', { name: /Direito Civil/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Direito Tributário/ })).not.toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: /Direito Constitucional/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Direito Administrativo/ }));
     await user.click(screen.getByRole('button', { name: 'Montar meu plano' }));
 
     expect(await screen.findByRole('heading', { name: 'O que estudar hoje' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/hoje');
-    expect(screen.getByText(/TRT — Técnico Judiciário · FCC · sem data de prova/)).toBeInTheDocument();
+    expect(screen.getByText(/Tribunais e Ministério Público · TRT — Técnico Judiciário · FCC · sem data de prova/)).toBeInTheDocument();
     expect(screen.getByText('0 de 20 questões hoje')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Começar: Avance 1 fase na trilha' })).toHaveAttribute('href', '/fase/fase-01-1');
 
     const salvo = await store.withUser('u1', (tx) => tx.studyProfile());
     expect(salvo).toEqual({
-      prova: 'TRT — Técnico Judiciário', banca: 'FCC', dataProva: null, minutosDia: 60, nivel: 'iniciante',
-      disciplinas: ['portugues', 'rlm', 'informatica'],
+      carreira: 'tribunais', prova: 'TRT — Técnico Judiciário', banca: 'FCC', dataProva: null, minutosDia: 60, nivel: 'iniciante',
+      disciplinas: ['portugues', 'rlm', 'informatica', 'legislacao-especifica', 'penal', 'processo-penal', 'civil', 'processo-civil'],
     });
   });
 
@@ -87,7 +96,9 @@ describe('onboarding', () => {
     renderAt('/hoje', signedIn, { progress: true });
     await user.click(await screen.findByRole('link', { name: 'Ajustar plano' }));
     expect(await screen.findByText(/Ajustar meu plano/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Concurso ou cargo')).toHaveValue(PERFIL.prova));
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Área administrativa/ })).toBeChecked());
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(screen.getByLabelText('Concurso ou cargo')).toHaveValue(PERFIL.prova);
     expect(screen.getByRole('radio', { name: 'Cebraspe' })).toBeChecked();
   });
 });
