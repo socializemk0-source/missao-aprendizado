@@ -8,6 +8,7 @@ import { Landing } from '../pages/Landing';
 import { Privacidade } from '../pages/Privacidade';
 import { Termos } from '../pages/Termos';
 import { RedefinirSenha } from '../pages/RedefinirSenha';
+import { SairDoLembrete } from '../pages/SairDoLembrete';
 import { lazyPage } from './lazyPage';
 import { NAV } from './nav';
 
@@ -78,6 +79,7 @@ const pages: RouteObject[] = [
   { path: '/entrar', element: <Entrar /> },
   { path: '/cadastro', element: <Cadastro /> },
   { path: '/redefinir-senha', element: <RedefinirSenha /> },
+  { path: '/sair-do-lembrete', element: <SairDoLembrete /> },
   { path: '/privacidade', element: <Privacidade /> },
   { path: '/termos', element: <Termos /> },
   {

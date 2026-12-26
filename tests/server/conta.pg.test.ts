@@ -34,14 +34,15 @@ describe.runIf(run)('excluir conta no Postgres', async () => {
       await saveStudyProfile(postgresGame, id, { carreira: null, prova: 'TJ', banca: null, dataProva: null, minutosDia: 30, nivel: 'iniciante', disciplinas: ['portugues'] });
       await postgresGame.withUser(id, (tx) => tx.saveCasa({ cama: 'c:2:2:0' }));
       await postgresLembretes.salvar(id, { endpoint: `https://fcm.googleapis.com/${id}`, p256dh: 'p', auth: 'a' }, 'noite');
-      await postgresLembretes.reservar(id, '2027-01-10', 'trilha');
+      await postgresLembretes.reservar(id, '2027-01-10', 'trilha', 'email');
+      await postgresLembretes.ligarEmail(id, `${id}@teste.dev`, 'noite');
     }
     await postgresLeads.save({ email, name: null, source: 'landing' });
     await postgresPayments.grant({ paymentId: `pay-${u}`, userId: u, cycle: 'monthly', days: 30, amount: 29.9, now: new Date() });
 
     await postgresConta.excluir(u, email);
 
-    for (const t of ['profiles', 'user_stats', 'question_state', 'answers', 'phase_completions', 'study_plans', 'casa_tico', 'push_inscricoes', 'lembretes_enviados']) {
+    for (const t of ['profiles', 'user_stats', 'question_state', 'answers', 'phase_completions', 'study_plans', 'casa_tico', 'push_inscricoes', 'lembretes_email', 'lembretes_enviados']) {
       expect(await contar(t, u), t).toBe(0);
       expect(await contar(t, outro), `${t} (outro aluno)`).toBeGreaterThan(0);
     }

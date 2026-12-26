@@ -41,10 +41,10 @@ describe.runIf(run)('lembretes no Postgres', async () => {
     expect(noite[1]).toMatchObject({ sequencia: 0, ultimoDia: null, revisar: 0 });
     expect((await meus('manha')).map((x) => x.userId)).toEqual([c]);
 
-    expect(await Promise.all([1, 2, 3].map(() => store.reservar(a, hoje, 'sequencia')))).toEqual(expect.arrayContaining([true, false, false]));
+    expect(await Promise.all([1, 2, 3].map(() => store.reservar(a, hoje, 'sequencia', 'push')))).toEqual(expect.arrayContaining([true, false, false]));
     expect((await meus('noite')).map((x) => x.userId)).toEqual([d]);
     await store.liberar(a, hoje);
-    expect(await store.reservar(a, hoje, 'sequencia')).toBe(true);
+    expect(await store.reservar(a, hoje, 'sequencia', 'push')).toBe(true);
   });
 
   it('horário vale para todos os aparelhos; no máximo 5; aparelho muda de conta; remover é só do dono', async () => {
@@ -57,6 +57,28 @@ describe.runIf(run)('lembretes no Postgres', async () => {
     expect((await store.doAluno(e))!.endpoints).toHaveLength(5);
     expect(await store.salvar(f, ap('e6'), 'noite')).toBe(true);
     expect((await store.doAluno(e))!.endpoints).toHaveLength(4);
-    expect(await store.doAluno(f)).toEqual({ horario: 'noite', endpoints: [ap('e6').endpoint] });
+    expect(await store.doAluno(f)).toEqual({ horario: 'noite', endpoints: [ap('e6').endpoint], email: false });
+  });
+
+  it('e-mail: entra na lista sozinho ou junto do aparelho, com um horário só; cancela pelo link; conta o teto do dia', async () => {
+    const [g, i] = [`${base}-g`, `${base}-i`];
+    await store.ligarEmail(g, 'g@teste.dev', 'almoco');
+    await store.salvar(i, ap('i'), 'noite');
+    await store.ligarEmail(i, 'i@teste.dev', 'almoco');
+    const lista = (await store.candidatos('almoco', hoje, base, 1000)).filter((c) => c.userId.startsWith(base));
+    expect(lista.map((c) => [c.userId, c.aparelhos.length, c.email?.endereco, c.desde])).toEqual([[g, 0, 'g@teste.dev', hoje], [i, 1, 'i@teste.dev', hoje]]);
+    await store.mudarHorario(i, 'manha');
+    expect(await store.doAluno(i)).toEqual({ horario: 'manha', endpoints: [ap('i').endpoint], email: true });
+    await store.ligarEmail(g, 'novo@teste.dev', 'almoco'); // de novo: atualiza o endereço, mantém o código do link
+    const [de] = (await store.candidatos('almoco', hoje, base, 1000)).filter((c) => c.userId === g);
+    expect(de!.email).toEqual({ endereco: 'novo@teste.dev', sair: lista[0]!.email!.sair });
+    const antes = await store.emailsDoDia();
+    await store.reservar(g, hoje, 'trilha', 'email');
+    await store.reservar(i, hoje, 'trilha', 'push');
+    expect(await store.emailsDoDia()).toBe(antes + 1);
+    await store.sairPeloLink(de!.email!.sair);
+    expect(await store.doAluno(g)).toBeNull();
+    await store.desligarEmail(i);
+    expect((await store.doAluno(i))!.email).toBe(false);
   });
 });

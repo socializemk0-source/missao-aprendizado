@@ -9,6 +9,7 @@ import { createGameHandler } from '../../api/game';
 import { createLembretesHandler } from '../../api/lembretes';
 import { QUESTOES } from '../../content/trilha';
 import { memoryGameStore } from '../../server/game-memory';
+import { configEmail } from '../../server/lembretes-email';
 import { configLembretes, memoryLembretes } from '../../server/lembretes';
 import { esquecerAparelhoAoSair } from '../../src/lib/lembretes';
 import { fakeVerify } from '../server/helpers';
@@ -38,12 +39,15 @@ function navegador(resposta: NotificationPermission = 'granted') {
   return { pushManager, Notification };
 }
 
-function setup(env = ENV) {
+const RESEND = configEmail({ RESEND_API_KEY: 're_teste_123456789' } as NodeJS.ProcessEnv);
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';
+
+function setup(env = ENV, comEmail = false) {
   const store = memoryLembretes();
   fakeSupabase({ getSession: async () => ({ data: { session: tokenSession } }) });
   const { calls } = bridgeApi({
     '/api/game': createGameHandler({ verifyToken: fakeVerify, store: memoryGameStore({ plan: () => 'free', names: { u1: 'Maria' } }) }),
-    '/api/lembretes': createLembretesHandler({ verifyToken: fakeVerify, store, config: configLembretes(env), push: () => async () => 'ok', segredoAgendador: 'x' }),
+    '/api/lembretes': createLembretesHandler({ verifyToken: fakeVerify, store, config: configLembretes(env), push: () => async () => 'ok', configEmail: comEmail ? RESEND : null, segredoAgendador: 'x' }),
   });
   return { store, calls };
 }
@@ -77,7 +81,7 @@ describe('convite no fim da sessão', () => {
     expect(Notification.requestPermission).not.toHaveBeenCalled();
     await user.click(botao);
     expect(await screen.findByText(/Combinado! Te chamo entre 19h e 20h/)).toBeInTheDocument();
-    expect(await store.doAluno('u1')).toEqual({ horario: 'noite', endpoints: [ENDPOINT] });
+    expect(await store.doAluno('u1')).toEqual({ horario: 'noite', endpoints: [ENDPOINT], email: false });
   });
 
   it('"Agora não" some e não volta na próxima sessão', async () => {
@@ -135,12 +139,12 @@ describe('cartão no Perfil', () => {
     const user = userEvent.setup();
     renderAt('/perfil', signedIn);
     await user.click(await screen.findByRole('radio', { name: 'De manhã' }));
-    await user.click(screen.getByRole('button', { name: 'Ligar o lembrete' }));
+    await user.click(screen.getByRole('button', { name: 'Ligar a notificação' }));
     expect(await screen.findByText(/Ligado neste aparelho.*entre 8h e 9h/)).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'No almoço' }));
     await waitFor(async () => expect((await store.doAluno('u1'))!.horario).toBe('almoco'));
     await user.click(await screen.findByRole('button', { name: 'Desligar neste aparelho' }));
-    expect(await screen.findByRole('button', { name: 'Ligar o lembrete' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ligar a notificação' })).toBeInTheDocument();
     expect(await store.doAluno('u1')).toBeNull();
     expect(await pushManager.getSubscription()).toBeNull();
   });
@@ -154,9 +158,9 @@ describe('cartão no Perfil', () => {
     vi.unstubAllGlobals();
     delete (navigator as unknown as Record<string, unknown>).serviceWorker;
     setup();
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1');
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE);
     renderAt('/perfil', signedIn);
-    expect(await screen.findByText(/o lembrete só chega com o app na Tela de Início/)).toBeInTheDocument();
+    expect(await screen.findByText(/a notificação só chega com o app na Tela de Início/)).toBeInTheDocument();
   });
 
   it('inscrição de outra conta neste navegador não aparece como ligada', async () => {
@@ -165,7 +169,7 @@ describe('cartão no Perfil', () => {
     await pushManager.subscribe();
     await store.salvar('outra-pessoa', { endpoint: ENDPOINT, p256dh: 'p', auth: 'a' }, 'noite');
     renderAt('/perfil', signedIn);
-    expect(await screen.findByRole('button', { name: 'Ligar o lembrete' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ligar a notificação' })).toBeInTheDocument();
   });
 });
 
@@ -184,5 +188,87 @@ describe('sair da conta', () => {
     vi.stubGlobal('fetch', async () => { throw new TypeError('sem internet'); });
     await esquecerAparelhoAoSair();
     expect(await pushManager.getSubscription()).toBeNull();
+  });
+});
+
+describe('por e-mail', () => {
+  const ligado = { horario: 'noite', endpoints: [], email: true };
+
+  it('iPhone sem o app: o convite oferece o e-mail, com o endereço da conta', async () => {
+    const { store } = setup(ENV, true);
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE);
+    const user = userEvent.setup();
+    await terminarFase(user);
+    expect(await screen.findByText(/maria@teste\.dev/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Por e-mail' }));
+    expect(await screen.findByText(/Combinado! Te mando um e-mail entre 19h e 20h/)).toBeInTheDocument();
+    expect(await store.doAluno('u1')).toEqual(ligado);
+    // Já ligado: o convite não volta.
+    cleanup();
+    await setup(ENV, true).store.ligarEmail('u1', 'maria@teste.dev', 'noite');
+    await terminarFase(user);
+    await screen.findByText('Próximo item');
+    expect(screen.queryByText('Quer que eu te chame amanhã?')).toBeNull();
+  });
+
+  it('negou a notificação: oferece o e-mail uma vez, e nada é ligado sem o toque', async () => {
+    navegador('denied');
+    const { store } = setup(ENV, true);
+    const user = userEvent.setup();
+    await terminarFase(user);
+    await user.click(await screen.findByRole('button', { name: 'Quero o lembrete' }));
+    expect(await screen.findByRole('button', { name: 'Por e-mail' })).toBeInTheDocument();
+    expect(await store.doAluno('u1')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Agora não' }));
+    expect(screen.queryByRole('button', { name: 'Por e-mail' })).toBeNull();
+  });
+
+  it('Perfil: liga e desliga o e-mail sem mexer na notificação, e troca o horário', async () => {
+    navegador();
+    const { store } = setup(ENV, true);
+    const user = userEvent.setup();
+    renderAt('/perfil', signedIn);
+    const chave = await screen.findByRole('checkbox', { name: /Lembrete por e-mail/ });
+    expect(chave).not.toBeChecked();
+    expect(screen.getByText(/Vai para maria@teste\.dev/)).toBeInTheDocument();
+    await user.click(chave);
+    expect(await screen.findByText(/Ligado por e-mail.*entre 19h e 20h/)).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'De manhã' }));
+    await waitFor(async () => expect(await store.doAluno('u1')).toEqual({ ...ligado, horario: 'manha' }));
+    await user.click(screen.getByRole('button', { name: 'Ligar a notificação' }));
+    await screen.findByRole('button', { name: 'Desligar neste aparelho' });
+    await waitFor(() => expect(chave).toBeEnabled());
+    await user.click(chave);
+    await waitFor(async () => expect(await store.doAluno('u1')).toEqual({ horario: 'manha', endpoints: [ENDPOINT], email: false }));
+  });
+
+  it('só o e-mail disponível no servidor: o cartão aparece sem a parte da notificação', async () => {
+    navegador();
+    setup({} as NodeJS.ProcessEnv, true);
+    renderAt('/perfil', signedIn);
+    expect(await screen.findByRole('checkbox', { name: /Lembrete por e-mail/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ligar/ })).toBeNull();
+  });
+});
+
+describe('/sair-do-lembrete', () => {
+  it('sem login: só desliga depois do toque, e o código some do endereço', async () => {
+    const { store, calls } = setup(ENV, true);
+    fakeSupabase();
+    await store.ligarEmail('u1', 'maria@teste.dev', 'noite');
+    const { sair } = (await store.candidatos('noite', '2000-01-01', '', 1))[0]!.email!;
+    const { router } = renderAt(`/sair-do-lembrete#${sair}`, { status: 'signedOut' });
+    const botao = await screen.findByRole('button', { name: 'Desligar o lembrete' });
+    expect(calls).toEqual([]);
+    await waitFor(() => expect(router.state.location.hash).toBe(''));
+    await userEvent.click(botao);
+    expect(await screen.findByRole('heading', { name: 'Lembrete desligado' })).toBeInTheDocument();
+    expect(await store.doAluno('u1')).toBeNull();
+  });
+
+  it('link incompleto: explica e leva ao Perfil', async () => {
+    renderAt('/sair-do-lembrete#cortado', { status: 'signedOut' });
+    expect(await screen.findByText(/link está incompleto/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Desligar pelo Perfil' })).toHaveAttribute('href', '/perfil#lembretes');
   });
 });

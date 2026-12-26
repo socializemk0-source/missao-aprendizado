@@ -2,7 +2,7 @@
 // receber notificações e /api/lembretes. Quem envia é o servidor; quem mostra
 // é o service worker (public/sw.js).
 
-import type { EstadoLembretes, HorarioId } from '../../shared/lembretes';
+import type { EstadoLembretes, HorarioId, Ligados } from '../../shared/lembretes';
 import { api } from './api';
 
 const ROTA = '/api/lembretes';
@@ -39,7 +39,7 @@ const mesmaChave = (sub: PushSubscription, chave: Uint8Array) => {
 
 // Chamar direto do toque no botão: o navegador só mostra o pedido de
 // permissão em resposta a um toque.
-export async function ligarLembretes(chave: string, horario: HorarioId): Promise<Pick<EstadoLembretes, 'horario' | 'endpoints'> | 'negado' | 'adiado'> {
+export async function ligarLembretes(chave: string, horario: HorarioId): Promise<Ligados | 'negado' | 'adiado'> {
   const permissao = await Notification.requestPermission();
   if (permissao === 'denied') return 'negado';
   if (permissao !== 'granted') return 'adiado';
@@ -65,7 +65,13 @@ export async function ligarLembretes(chave: string, horario: HorarioId): Promise
 }
 
 export const mudarHorario = (horario: HorarioId) =>
-  api<Pick<EstadoLembretes, 'horario' | 'endpoints'>>(ROTA, { method: 'PATCH', body: JSON.stringify({ horario }) });
+  api<Ligados>(ROTA, { method: 'PATCH', body: JSON.stringify({ horario }) });
+
+// Por e-mail: o endereço é sempre o do login (quem decide é o servidor).
+export const ligarEmail = (horario: HorarioId) =>
+  api<Ligados>(ROTA, { method: 'POST', body: JSON.stringify({ email: true, horario }) });
+export const desligarEmail = () => api<Ligados>(ROTA, { method: 'DELETE', body: JSON.stringify({ email: true }) });
+export const sairPeloLink = (codigo: string) => api(`${ROTA}?sair=${encodeURIComponent(codigo)}`, { method: 'POST' });
 
 export async function desligarLembretes(): Promise<void> {
   const sub = await (await registro())?.pushManager.getSubscription();

@@ -15,8 +15,12 @@ export const horario = (id: HorarioId) => HORARIOS.find((h) => h.id === id)!;
 
 // O que /api/lembretes devolve ao aluno logado.
 export interface EstadoLembretes {
-  disponivel: boolean; // false = servidor sem as chaves: a tela esconde tudo
+  disponivel: boolean; // notificação: false = servidor sem as chaves, a tela não oferece
+  emailDisponivel: boolean; // e-mail: idem
   chave: string | null; // chave pública do envio (vai para o navegador)
-  horario: HorarioId | null; // null = nenhum aparelho ligado
+  horario: HorarioId | null; // null = nada ligado; vale para notificação e e-mail
   endpoints: string[]; // aparelhos ligados deste aluno
+  email: boolean; // lembrete por e-mail ligado
 }
+
+export type Ligados = Pick<EstadoLembretes, 'horario' | 'endpoints' | 'email'>;

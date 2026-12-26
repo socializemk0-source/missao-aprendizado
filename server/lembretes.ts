@@ -1,13 +1,16 @@
-// Lembretes de estudo por notificação (Web Push). Regras:
+// Lembretes de estudo por notificação (Web Push) e, quando ela não chega, por
+// e-mail (server/lembretes-email.ts). Regras:
 // - só para quem ligou, no horário que a pessoa escolheu;
 // - no máximo 1 por dia, e nenhum se ela já estudou hoje;
 // - quem some recebe cada vez menos, e depois de 30 dias paramos;
 // - o texto só diz o que é verdade (sequência e revisões vêm do banco).
 // Como ligar em produção e medir: docs/lembretes.md.
 
+import { randomUUID } from 'node:crypto';
 import { sendNotification, WebPushError } from 'web-push';
 import { HORARIOS, horario as dadosDoHorario, type HorarioId } from '../shared/lembretes.js';
 import { studyDay } from './game.js';
+import type { EnviarEmail } from './lembretes-email.js';
 import { errorText, log } from './log.js';
 import { diasEntre } from './revisao.js';
 
@@ -26,20 +29,29 @@ export interface Candidato {
   desde: string; // dia em que ligou os lembretes
   revisar: number; // revisões vencidas
   aparelhos: Inscricao[];
+  email: { endereco: string; sair: string } | null; // só se pediu por e-mail
 }
+
+export type Canal = 'push' | 'email';
+export interface Ligado { horario: HorarioId; endpoints: string[]; email: boolean }
 
 export interface LembretesStore {
   now(): Promise<Date>;
-  doAluno(userId: string): Promise<{ horario: HorarioId; endpoints: string[] } | null>;
+  doAluno(userId: string): Promise<Ligado | null>;
   // Devolve se o aparelho é novo para este aluno.
   salvar(userId: string, inscricao: Inscricao, horario: HorarioId): Promise<boolean>;
+  // O horário é um só por aluno: ligar ou mudar vale para aparelhos e e-mail.
   mudarHorario(userId: string, horario: HorarioId): Promise<void>;
+  ligarEmail(userId: string, endereco: string, horario: HorarioId): Promise<void>;
+  desligarEmail(userId: string): Promise<void>;
+  sairPeloLink(sair: string): Promise<void>;
+  emailsDoDia(): Promise<number>; // lembretes por e-mail já mandados no dia UTC (o da cota do Resend)
   remover(userId: string, endpoint: string): Promise<void>;
   // Quem escolheu este horário, não estudou nem foi lembrado hoje; em ordem
   // de userId, a partir do seguinte a `depoisDe`.
   candidatos(horario: HorarioId, hoje: string, depoisDe: string, limite: number): Promise<Candidato[]>;
   // Marca o dia ANTES de enviar. false = outra execução já marcou.
-  reservar(userId: string, dia: string, tipo: TipoLembrete): Promise<boolean>;
+  reservar(userId: string, dia: string, tipo: TipoLembrete, canal: Canal): Promise<boolean>;
   liberar(userId: string, dia: string): Promise<void>;
 }
 
@@ -102,39 +114,94 @@ const LOTE = 200; // alunos por consulta
 const JUNTOS = 10; // envios ao mesmo tempo
 const TEMPO_MAX_MS = 45_000; // a função da Vercel tem 60 s (api/lembretes.ts)
 
-export async function enviarLembretes(store: LembretesStore, push: EnviarPush, now: Date): Promise<{ horario: HorarioId | null; enviados: number; falhas: number }> {
+const EMAILS_JUNTOS = 5; // o Resend aceita 10 pedidos por segundo
+const PAUSA_EMAIL_MS = 600;
+
+export interface Canais { push: EnviarPush | null; email: EnviarEmail | null; tetoEmailDia: number }
+// semCota: quem ficou sem e-mail por causa do teto do dia.
+export interface TotalLembretes { horario: HorarioId | null; push: number; email: number; falhas: number; semCota: number }
+
+export async function enviarLembretes(store: LembretesStore, canais: Canais, now: Date): Promise<TotalLembretes> {
   const h = horarioDaHora(now);
-  const total = { horario: h, enviados: 0, falhas: 0 };
+  const total: TotalLembretes = { horario: h, push: 0, email: 0, falhas: 0, semCota: 0 };
   if (!h) return total;
   const hoje = studyDay(now);
   const inicio = Date.now();
+  const acabouOTempo = () => {
+    if (Date.now() - inicio <= TEMPO_MAX_MS) return false;
+    log.erro('[lembretes] tempo esgotado: parte dos alunos ficou sem lembrete hoje');
+    return true;
+  };
+
+  // 1. Notificações. Quem não recebeu nenhuma e pediu e-mail vai para a fila.
+  const fila: Pendente[] = [];
   for (let depoisDe = ''; ;) {
     const lote = await store.candidatos(h, hoje, depoisDe, LOTE);
-    for (let i = 0; i < lote.length; i += JUNTOS) {
-      if (Date.now() - inicio > TEMPO_MAX_MS) {
-        log.erro('[lembretes] tempo esgotado: parte dos alunos ficou sem lembrete hoje');
-        return total;
-      }
-      for (const r of await Promise.all(lote.slice(i, i + JUNTOS).map((c) => lembrar(store, push, c, hoje)))) {
-        if (r === 'ok') total.enviados++;
-        if (r === 'falha') total.falhas++;
-      }
+    const daVez = lote.flatMap((c): Pendente[] => {
+      const dias = diasEntre(c.ultimoDia ?? c.desde, hoje);
+      return valeLembrar(dias) ? [{ c, dias, lembrete: montarLembrete({ dias, sequencia: c.sequencia, revisar: c.revisar, hoje }) }] : [];
+    });
+    for (let i = 0; i < daVez.length; i += JUNTOS) {
+      if (acabouOTempo()) return total;
+      await Promise.all(daVez.slice(i, i + JUNTOS).map(async (p) => {
+        const r = canais.push && p.c.aparelhos.length ? await porPush(store, canais.push, p, hoje) : 'nao-chegou';
+        if (r === 'ok') total.push++;
+        else if (r !== 'pulou') {
+          if (canais.email && p.c.email) fila.push(p);
+          else if (r === 'falha') total.falhas++;
+        }
+      }));
     }
-    if (lote.length < LOTE) return total;
+    if (lote.length < LOTE) break;
     depoisDe = lote.at(-1)!.userId;
   }
+
+  // 2. E-mails, até o teto do dia. Se não couber todo mundo, primeiro quem
+  // estudou há menos tempo (mais chance de voltar).
+  if (!canais.email || !fila.length) return total;
+  let cota = Math.max(0, canais.tetoEmailDia - (await store.emailsDoDia()));
+  fila.sort((a, b) => a.dias - b.dias || a.c.userId.localeCompare(b.c.userId));
+  for (let i = 0; i < fila.length;) {
+    const vez = fila.slice(i, i + Math.min(EMAILS_JUNTOS, cota));
+    if (!vez.length) {
+      total.semCota += fila.length - i;
+      log.erro('[lembretes] teto de e-mails do dia: ficaram sem lembrete', total.semCota);
+      break;
+    }
+    if (acabouOTempo()) break;
+    const pausa = i + vez.length < fila.length ? new Promise((ok) => setTimeout(ok, PAUSA_EMAIL_MS)) : null;
+    for (const r of await Promise.all(vez.map((p) => porEmail(store, canais.email!, p, hoje)))) {
+      if (r === 'ok') { total.email++; cota--; }
+      if (r === 'falha') total.falhas++;
+      if (r === 'sem-cota') { total.semCota++; cota = 0; }
+    }
+    i += vez.length;
+    await pausa;
+  }
+  return total;
 }
 
-async function lembrar(store: LembretesStore, push: EnviarPush, c: Candidato, hoje: string): Promise<'ok' | 'falha' | 'pulou'> {
-  const dias = diasEntre(c.ultimoDia ?? c.desde, hoje);
-  if (!valeLembrar(dias)) return 'pulou';
-  const lembrete = montarLembrete({ dias, sequencia: c.sequencia, revisar: c.revisar, hoje });
+interface Pendente { c: Candidato; dias: number; lembrete: Lembrete }
+
+async function porPush(store: LembretesStore, push: EnviarPush, { c, lembrete }: Pendente, hoje: string): Promise<'ok' | 'falha' | 'nao-chegou' | 'pulou'> {
   try {
-    if (!(await store.reservar(c.userId, hoje, lembrete.tipo))) return 'pulou';
+    if (!(await store.reservar(c.userId, hoje, lembrete.tipo, 'push'))) return 'pulou';
     const resultados = await Promise.all(c.aparelhos.map((a) => enviarPara(store, push, c.userId, a, lembrete)));
     if (resultados.includes('ok')) return 'ok';
     await store.liberar(c.userId, hoje);
-    return resultados.includes('falha') ? 'falha' : 'pulou';
+    return resultados.includes('falha') ? 'falha' : 'nao-chegou';
+  } catch (err) {
+    log.aviso('[lembretes] falha com um aluno:', errorText(err));
+    return 'falha';
+  }
+}
+
+async function porEmail(store: LembretesStore, email: EnviarEmail, { c, lembrete }: Pendente, hoje: string): Promise<'ok' | 'falha' | 'sem-cota' | 'pulou'> {
+  try {
+    if (!(await store.reservar(c.userId, hoje, lembrete.tipo, 'email'))) return 'pulou';
+    const r = await email({ para: c.email!.endereco, sair: c.email!.sair, chave: `${c.userId}:${hoje}`, lembrete });
+    if (r !== 'ok') await store.liberar(c.userId, hoje);
+    return r;
   } catch (err) {
     log.aviso('[lembretes] falha com um aluno:', errorText(err));
     return 'falha';
@@ -205,47 +272,65 @@ export interface AlunoDeTeste { sequencia: number; ultimoDia: string | null; rev
 
 export function memoryLembretes(clock: () => Date = () => new Date()) {
   const linhas: (Inscricao & { userId: string; horario: HorarioId; desde: string })[] = [];
-  const enviados: { userId: string; dia: string; tipo: TipoLembrete }[] = [];
+  const emails = new Map<string, { endereco: string; sair: string; horario: HorarioId; desde: string }>();
+  const enviados: { userId: string; dia: string; tipo: TipoLembrete; canal: Canal }[] = [];
   const alunos = new Map<string, AlunoDeTeste>();
   const tirar = (fora: (l: (typeof linhas)[number]) => boolean) => {
     for (let i = linhas.length - 1; i >= 0; i--) if (fora(linhas[i]!)) linhas.splice(i, 1);
   };
   const doUser = (userId: string) => linhas.filter((l) => l.userId === userId);
+  const porHorario = (userId: string, h: HorarioId) => {
+    for (const l of doUser(userId)) l.horario = h;
+    const e = emails.get(userId);
+    if (e) e.horario = h;
+  };
   const store: LembretesStore = {
     async now() { return clock(); },
     async doAluno(userId) {
       const dele = doUser(userId);
-      return dele.length ? { horario: dele[0]!.horario, endpoints: dele.map((l) => l.endpoint) } : null;
+      const h = dele[0]?.horario ?? emails.get(userId)?.horario;
+      return h ? { horario: h, endpoints: dele.map((l) => l.endpoint), email: emails.has(userId) } : null;
     },
     async salvar(userId, inscricao, h) {
       const antes = linhas.find((l) => l.endpoint === inscricao.endpoint);
       const nova = antes?.userId !== userId;
-      const desde = !nova && antes ? antes.desde : studyDay(clock());
       if (nova) {
         tirar((l) => l.endpoint === inscricao.endpoint);
-        linhas.push({ ...inscricao, userId, horario: h, desde });
+        linhas.push({ ...inscricao, userId, horario: h, desde: studyDay(clock()) });
       } else Object.assign(antes!, inscricao);
-      for (const l of doUser(userId)) l.horario = h;
+      porHorario(userId, h);
       const velhos = doUser(userId).slice(0, -MAX_APARELHOS);
       tirar((l) => velhos.includes(l));
       return nova;
     },
-    async mudarHorario(userId, h) { for (const l of doUser(userId)) l.horario = h; },
+    async mudarHorario(userId, h) { porHorario(userId, h); },
+    async ligarEmail(userId, endereco, h) {
+      const antes = emails.get(userId);
+      emails.set(userId, { sair: randomUUID(), desde: studyDay(clock()), ...antes, endereco, horario: h });
+      porHorario(userId, h);
+    },
+    async desligarEmail(userId) { emails.delete(userId); },
+    async sairPeloLink(sair) { for (const [id, e] of emails) if (e.sair === sair) emails.delete(id); },
+    async emailsDoDia() { return enviados.filter((e) => e.canal === 'email').length; },
     async remover(userId, endpoint) { tirar((l) => l.userId === userId && l.endpoint === endpoint); },
     async candidatos(h, hoje, depoisDe, limite) {
-      const ids = [...new Set(linhas.filter((l) => l.horario === h && l.userId > depoisDe).map((l) => l.userId))].sort();
-      return ids
+      const ids = [...new Set([...linhas.filter((l) => l.horario === h).map((l) => l.userId), ...[...emails].filter(([, e]) => e.horario === h).map(([id]) => id)])];
+      return ids.filter((id) => id > depoisDe).sort()
         .filter((id) => alunos.get(id)?.ultimoDia !== hoje && !enviados.some((e) => e.userId === id && e.dia === hoje))
         .slice(0, limite)
-        .map((id) => ({
-          userId: id, sequencia: 0, ultimoDia: null, revisar: 0, ...alunos.get(id),
-          desde: doUser(id).map((l) => l.desde).sort()[0]!,
-          aparelhos: doUser(id).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })),
-        }));
+        .map((id) => {
+          const e = emails.get(id);
+          return {
+            userId: id, sequencia: 0, ultimoDia: null, revisar: 0, ...alunos.get(id),
+            desde: [...doUser(id).map((l) => l.desde), ...(e ? [e.desde] : [])].sort()[0]!,
+            aparelhos: doUser(id).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })),
+            email: e ? { endereco: e.endereco, sair: e.sair } : null,
+          };
+        });
     },
-    async reservar(userId, dia, tipo) {
+    async reservar(userId, dia, tipo, canal) {
       if (enviados.some((e) => e.userId === userId && e.dia === dia)) return false;
-      enviados.push({ userId, dia, tipo });
+      enviados.push({ userId, dia, tipo, canal });
       return true;
     },
     async liberar(userId, dia) {

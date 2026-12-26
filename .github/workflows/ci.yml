@@ -64,6 +64,7 @@ jobs:
           OPENAI_API_KEY: canario-openai-key
           VAPID_PRIVATE_KEY: canario-vapid-private
           CRON_SECRET: canario-cron-secret
+          RESEND_API_KEY: canario-resend-key
           SUPABASE_DB_URL: canario-db-url
           BACKUP_PASSPHRASE: canario-backup
       - name: Nenhum segredo no bundle do navegador
@@ -77,5 +78,6 @@ jobs:
           OPENAI_API_KEY: canario-openai-key
           VAPID_PRIVATE_KEY: canario-vapid-private
           CRON_SECRET: canario-cron-secret
+          RESEND_API_KEY: canario-resend-key
           SUPABASE_DB_URL: canario-db-url
           BACKUP_PASSPHRASE: canario-backup

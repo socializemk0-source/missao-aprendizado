@@ -37,6 +37,8 @@ function montar(opcoes: { env?: NodeJS.ProcessEnv; push?: EnviarPush; agora?: Da
   return { store, enviados, push, chamar };
 }
 
+const so = (push: EnviarPush) => ({ push, email: null, tetoEmailDia: 0 });
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('quando lembrar', () => {
@@ -107,7 +109,7 @@ describe('envio do horário', () => {
     store.alunos.set('nao-estudou', { sequencia: 4, ultimoDia: '2027-01-09', revisar: 0 });
     store.alunos.set('ja-estudou', { sequencia: 4, ultimoDia: HOJE, revisar: 0 });
     store.alunos.set('de-manha', { sequencia: 4, ultimoDia: '2027-01-09', revisar: 0 });
-    expect(await enviarLembretes(store, push, NOITE)).toEqual({ horario: 'noite', enviados: 1, falhas: 0 });
+    expect(await enviarLembretes(store, so(push), NOITE)).toEqual({ horario: 'noite', push: 1, email: 0, falhas: 0, semCota: 0 });
     expect(enviados.map((e) => e.endpoint)).toEqual([expect.stringContaining('/a')]);
     expect(enviados[0]!.lembrete.titulo).toMatch(/4|dia 5/);
   });
@@ -115,8 +117,8 @@ describe('envio do horário', () => {
   it('o agendador rodando duas vezes (ou ao mesmo tempo) não repete o aviso', async () => {
     const { store, enviados, push } = montar();
     await store.salvar('u1', inscricao('a'), 'noite');
-    await Promise.all([enviarLembretes(store, push, NOITE), enviarLembretes(store, push, NOITE)]);
-    await enviarLembretes(store, push, NOITE);
+    await Promise.all([enviarLembretes(store, so(push), NOITE), enviarLembretes(store, so(push), NOITE)]);
+    await enviarLembretes(store, so(push), NOITE);
     expect(enviados).toHaveLength(1);
   });
 
@@ -126,7 +128,7 @@ describe('envio do horário', () => {
     await store.salvar('u1', a, 'noite');
     await store.salvar('u1', b, 'noite');
     const push = vi.fn<EnviarPush>(async (x) => (x.endpoint === a.endpoint ? 'sumiu' : 'ok'));
-    expect(await enviarLembretes(store, push, NOITE)).toMatchObject({ enviados: 1 });
+    expect(await enviarLembretes(store, so(push), NOITE)).toMatchObject({ push: 1 });
     expect(push).toHaveBeenCalledTimes(2);
     expect((await store.doAluno('u1'))!.endpoints).toEqual([b.endpoint]);
   });
@@ -137,14 +139,14 @@ describe('envio do horário', () => {
     await store.salvar('u2', inscricao('b'), 'noite');
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const push = vi.fn<EnviarPush>(async (x) => { if (x.endpoint.endsWith('quebra')) throw new Error('rede'); return 'ok'; });
-    expect(await enviarLembretes(store, push, NOITE)).toEqual({ horario: 'noite', enviados: 1, falhas: 1 });
+    expect(await enviarLembretes(store, so(push), NOITE)).toEqual({ horario: 'noite', push: 1, email: 0, falhas: 1, semCota: 0 });
     expect(store.enviados.map((e) => e.userId)).toEqual(['u2']);
   });
 
   it('fora dos horários não manda nada', async () => {
     const { store, enviados, push } = montar();
     await store.salvar('u1', inscricao('a'), 'noite');
-    expect(await enviarLembretes(store, push, new Date('2027-01-10T06:00:00Z'))).toEqual({ horario: null, enviados: 0, falhas: 0 });
+    expect(await enviarLembretes(store, so(push), new Date('2027-01-10T06:00:00Z'))).toEqual({ horario: null, push: 0, email: 0, falhas: 0, semCota: 0 });
     expect(enviados).toEqual([]);
   });
 });
@@ -157,7 +159,7 @@ describe('/api/lembretes: agendador', () => {
     expect((await chamar({ token: `${SEGREDO}x` })).statusCode).toBe(401);
     expect(enviados).toEqual([]);
     const ok = await chamar({ token: SEGREDO });
-    expect([ok.statusCode, ok.body]).toEqual([200, { horario: 'noite', enviados: 1, falhas: 0 }]);
+    expect([ok.statusCode, ok.body]).toEqual([200, { horario: 'noite', push: 1, email: 0, falhas: 0, semCota: 0 }]);
 
     const res = makeRes();
     await createLembretesHandler({ verifyToken: fakeVerify, store, config: configLembretes(ENV), push: () => async () => 'ok', segredoAgendador: undefined })(makeReq({ token: 'undefined' }), res);
@@ -180,16 +182,16 @@ describe('/api/lembretes: aluno', () => {
   it('liga, confirma com uma notificação, muda o horário e desliga', async () => {
     const { chamar, enviados } = montar();
     const token = 'ok:u1';
-    expect((await chamar({ token })).body).toEqual({ disponivel: true, chave: ENV.VAPID_PUBLIC_KEY, horario: null, endpoints: [] });
+    expect((await chamar({ token })).body).toEqual({ disponivel: true, emailDisponivel: false, chave: ENV.VAPID_PUBLIC_KEY, horario: null, endpoints: [], email: false });
     const corpo = ligar();
     const post = await chamar({ token, method: 'POST', body: corpo });
-    expect([post.statusCode, post.body]).toEqual([200, { horario: 'noite', endpoints: [corpo.inscricao.endpoint] }]);
+    expect([post.statusCode, post.body]).toEqual([200, { horario: 'noite', endpoints: [corpo.inscricao.endpoint], email: false }]);
     expect(enviados[0]!.lembrete.corpo).toContain(horario('noite').quando);
     // O mesmo aparelho de novo não repete a confirmação.
     await chamar({ token, method: 'POST', body: corpo });
     expect(enviados).toHaveLength(1);
     expect((await chamar({ token, method: 'PATCH', body: { horario: 'manha' } })).body.horario).toBe('manha');
-    expect((await chamar({ token, method: 'DELETE', body: { endpoint: corpo.inscricao.endpoint } })).body).toEqual({ horario: null, endpoints: [] });
+    expect((await chamar({ token, method: 'DELETE', body: { endpoint: corpo.inscricao.endpoint } })).body).toEqual({ horario: null, endpoints: [], email: false });
   });
 
   it('recusa horário inválido, chave malformada e endereço que não é de serviço de notificação', async () => {
@@ -235,7 +237,7 @@ describe('/api/lembretes: aluno', () => {
 
   it('sem as chaves na Vercel: avisa que não está disponível, não guarda nada e o agendador não quebra', async () => {
     const { chamar, store } = montar({ env: {} as NodeJS.ProcessEnv });
-    expect((await chamar({ token: 'ok:u1' })).body).toEqual({ disponivel: false, chave: null, horario: null, endpoints: [] });
+    expect((await chamar({ token: 'ok:u1' })).body).toEqual({ disponivel: false, emailDisponivel: false, chave: null, horario: null, endpoints: [], email: false });
     expect((await chamar({ token: 'ok:u1', method: 'POST', body: ligar() })).statusCode).toBe(503);
     expect(await store.doAluno('u1')).toBeNull();
     expect((await chamar({ token: SEGREDO })).statusCode).toBe(503);
