@@ -6,6 +6,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { Achievement, Bau, Mission } from '../../shared/game';
 import { Icon } from '../components/Icon';
+import { ConviteLembrete } from '../components/Lembretes';
 import { game } from '../lib/game';
 import { play } from '../lib/sound';
 import { BauDoDia } from './Bau';
@@ -60,6 +61,7 @@ export function FimDaSessao({ sequencia, exitTo, nextLabel, onNext }: {
         {conquistas && <ProximoMovel conquistas={conquistas} />}
         {conquistas && <FestaConquistas conquistas={conquistas} />}
       </Suspense>
+      {sequencia > 0 && <ConviteLembrete />}
       {/* O próximo passo fica sempre à mão no celular; o resto, embaixo. */}
       <div className="fim-principal">
         {temPrincipal ? <button type="button" className="btn btn-primary" onClick={onNext}>{nextLabel}</button>

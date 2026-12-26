@@ -31,7 +31,7 @@
 
 /* ---------- App instalável (PWA) ---------- */
 .install-done { margin: 0; font-weight: 700; color: var(--ok-fg); }
-.install-card .btn { display: inline-flex; align-items: center; gap: 8px; }
+:is(.install-card, .lembretes-card) .btn { display: inline-flex; align-items: center; gap: 8px; }
 .install-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
 .install-inline-icon { vertical-align: -3px; color: var(--primary-strong); }
 

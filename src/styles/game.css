@@ -340,6 +340,13 @@ html[data-motion='off'] .xp-float { display: none; }
 .bau-texto { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .bau-ganhou { font-weight: 800; font-size: 20px; color: var(--gold-fg); animation: bump .5s ease-out; }
 .bau-erro { color: var(--danger-fg); font-size: 14px; }
+.convite-lembrete { display: flex; align-items: flex-start; gap: 14px; width: 100%; margin: 0; padding: 14px 16px; text-align: left; border: 2px solid var(--primary-soft-border); border-radius: 18px; background: var(--surface); }
+.convite-lembrete > svg { color: var(--primary-strong); flex: none; }
+.convite-lembrete > div { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.convite-lembrete.is-ligado { align-items: center; color: var(--ok-fg); font-weight: 700; }
+.convite-lembrete .convite-erro { color: var(--danger-fg); font-size: 14px; }
+.convite-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.convite-nao { background: none; border: 0; padding: 10px 6px; min-height: 44px; font: inherit; font-weight: 700; color: var(--text-2); cursor: pointer; }
 .fim-principal { width: 100%; display: flex; justify-content: center; margin-top: 8px; }
 .fim-principal:empty { display: none; }
 .bau + .list-cards { margin-top: 14px; }

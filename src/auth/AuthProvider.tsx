@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js';
 import { api, type Me, type Profile } from '../lib/api';
 import { registrarCadastroSocial } from '../lib/cadastro-social';
+import { esquecerAparelhoAoSair } from '../lib/lembretes';
 import { getSupabase } from '../lib/supabase';
 
 type Status = 'loading' | 'signedOut' | 'signedIn' | 'unavailable';
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const supabase = await getSupabase();
+    await esquecerAparelhoAoSair(); // antes de sair: a rota precisa do login
     await supabase.auth.signOut();
     setMe(null);
   }, []);
