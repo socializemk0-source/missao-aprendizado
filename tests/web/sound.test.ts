@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetPrefsForTests, setFocus, setPrefs } from '../../src/lib/prefs';
-import { play, resetSoundForTests } from '../../src/lib/sound';
+import { play, resetSoundForTests, tomDoCombo } from '../../src/lib/sound';
 
 let oscillators = 0;
 class FakeAudio {
@@ -37,6 +37,12 @@ describe('sons', () => {
     setFocus(true);
     play('erro');
     expect(oscillators).toBe(0);
+  });
+
+  it('acertos seguidos sobem de tom, até um limite', () => {
+    expect(tomDoCombo(1)).toBe(1);
+    expect(tomDoCombo(3)).toBeGreaterThan(tomDoCombo(2));
+    expect(tomDoCombo(50)).toBe(tomDoCombo(8));
   });
 
   it('navegador sem áudio: não quebra', () => {

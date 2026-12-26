@@ -90,6 +90,7 @@ export const ACTIONS = {
     mode: z.enum(['trilha', 'revisar', 'pratica', 'desafio']),
   }), 'resposta'),
   resgatar: escrita(z.object({ missionId: z.enum(tupla(MISSION_IDS)) }), 'resposta'),
+  'abrir-bau': escrita(vazio, 'resposta'),
   'simulado-iniciar': escrita(z.object({
     nivel: z.enum(tupla(NIVEIS)),
     disciplinas: z.array(disciplina).min(1).max(DISCIPLINAS.length),

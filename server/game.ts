@@ -10,8 +10,8 @@ import { CAPITULOS_GRATIS, DISCIPLINAS, FASES, QUESTOES, TRILHA, fase, faseDaQue
 import type { DisciplinaId, Questao } from '../content/types.js';
 import { acertoPct, type QuestionSource, type QuestionStats } from './questions.js';
 import {
-  HEART_REGEN_MS, MAX_HEARTS, XP_FIRST_CORRECT, XP_PHASE_BONUS,
-  type AnswerResult, type GameErrorCode, type JogoTipo, type Mission, type Mode, type PhaseStatus,
+  BAU_MISSOES, BAU_XP, HEART_REGEN_MS, MAX_HEARTS, XP_FIRST_CORRECT, XP_PHASE_BONUS,
+  type AnswerResult, type Bau, type GameErrorCode, type JogoTipo, type Mission, type Mode, type PhaseStatus,
   type Plan, type Progress, type PublicQuestion, type RankingEntry, type Session, type SubjectStats, type TrailChapter,
 } from '../shared/game.js';
 import type { AgendaRevisao, PerfilEstudo } from '../shared/estudo.js';
@@ -333,6 +333,7 @@ export async function answer(
     }
 
     const today = studyDay(now);
+    const primeiraDoDia = stats.lastStudyDay !== today;
     stats = touchStreak(stats, today);
 
     const state = aposResposta(prev, q.id, correct, today, now);
@@ -351,7 +352,7 @@ export async function answer(
 
     stats = { ...stats, xp: stats.xp + xpGanho };
     await tx.saveStats(stats);
-    return { correct, correta: q.correta, explicacao: q.explicacao, xpGanho, faseConcluida, progress: toProgress(stats, plan, now) };
+    return { correct, correta: q.correta, explicacao: q.explicacao, xpGanho, faseConcluida, primeiraDoDia, progress: toProgress(stats, plan, now) };
   });
   return { ...result, acerto: acertoPct((await store.questionStats([q.id])).get(q.id)) };
 }
@@ -408,20 +409,25 @@ async function bancoDaMateria(store: GameStore, disciplina: DisciplinaId, plan: 
     .map((c) => c.id);
 }
 
-// Prática: primeiro as questões da trilha já abertas (as que ainda não
-// domina antes), depois as do banco de provas (as nunca respondidas antes,
-// sorteadas), até completar a sessão.
+// Prática: primeiro o que o aluno ainda não domina, uma questão da trilha
+// aberta e uma do banco de provas por vez (no banco, sorteadas, com as nunca
+// respondidas antes). As dominadas só entram para completar a sessão: senão
+// quem já abriu muitas fases veria sempre as mesmas e nunca o banco.
 export async function getPracticeSession(store: GameStore, userId: string, disciplina: DisciplinaId, limit = 10, random = Math.random): Promise<Session> {
   if (!isDisciplina(disciplina)) throw new GameError('ACAO_INVALIDA', 400, 'Disciplina inválida.');
   const { ids, doBanco } = await store.withUser(userId, async (tx) => {
     const open = await openQuestionIds(tx);
     const states = await tx.questionStates();
-    const dominada = (id: string) => Number(Boolean(states.get(id)?.everCorrect));
-    const trilha = QUESTOES.filter((q) => q.disciplina === disciplina && open.has(q.id)).map((q) => q.id)
-      .sort((a, b) => dominada(a) - dominada(b));
+    const dominada = (id: string) => Boolean(states.get(id)?.everCorrect);
+    const pendente = (id: string) => !dominada(id);
+    const trilha = QUESTOES.filter((q) => q.disciplina === disciplina && open.has(q.id)).map((q) => q.id);
     const banco = embaralhar(await bancoDaMateria(store, disciplina, await tx.plan()), random)
-      .sort((a, b) => Number(states.has(a)) - Number(states.has(b)) || dominada(a) - dominada(b));
-    return { ids: [...trilha, ...banco].slice(0, limit), doBanco: banco.length > 0 };
+      .sort((a, b) => Number(states.has(a)) - Number(states.has(b)));
+    const ordem = [
+      ...intercalar(trilha.filter(pendente), banco.filter(pendente)),
+      ...intercalar(trilha.filter(dominada), banco.filter(dominada)),
+    ];
+    return { ids: ordem.slice(0, limit), doBanco: banco.length > 0 };
   });
   if (ids.length === 0) {
     throw new GameError('SEM_CONTEUDO', 404, FASES.some((f) => f.capitulo.disciplina === disciplina)
@@ -434,6 +440,11 @@ export async function getPracticeSession(store: GameStore, userId: string, disci
     subtitulo: doBanco ? 'Questões da trilha e do banco de provas' : 'Questões das fases que você já abriu',
     questoes: ids.flatMap((id) => (found.has(id) ? [toPublic(found.get(id)!)] : [])),
   };
+}
+
+// a1, b1, a2, b2…; quando uma lista acaba, segue a outra.
+function intercalar<T>(a: T[], b: T[]): T[] {
+  return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [...a.slice(i, i + 1), ...b.slice(i, i + 1)]).flat();
 }
 
 function embaralhar<T>(list: T[], random: () => number): T[] {
@@ -500,6 +511,35 @@ export async function claimMission(store: GameStore, userId: string, missionId: 
     const next = { ...stats, xp: stats.xp + mission.xp };
     await tx.saveStats(next);
     return { xpGanho: mission.xp, progress: toProgress(next, await tx.plan(), now) };
+  });
+}
+
+// Baú do dia. Fica guardado junto das missões resgatadas, com um id próprio.
+const BAU_ID = 'bau';
+
+async function bauDoDia(tx: UserTx, day: string): Promise<Bau> {
+  const numbers = await dayNumbers(tx, day);
+  const feitas = Math.min(BAU_MISSOES, MISSIONS.filter((m) => m.measure(numbers) >= m.meta).length);
+  const aberto = (await tx.claimedMissions(day)).has(BAU_ID);
+  return { estado: aberto ? 'aberto' : feitas >= BAU_MISSOES ? 'pronto' : 'fechado', feitas, precisa: BAU_MISSOES };
+}
+
+export async function getBau(store: GameStore, userId: string, now = new Date()): Promise<Bau> {
+  return store.withUser(userId, (tx) => bauDoDia(tx, studyDay(now)));
+}
+
+export async function abrirBau(store: GameStore, userId: string, now = new Date(), random = Math.random): Promise<{ xpGanho: number; progress: Progress }> {
+  const day = studyDay(now);
+  return store.withUser(userId, async (tx) => {
+    const { estado } = await bauDoDia(tx, day);
+    if (estado === 'aberto') throw new GameError('MISSAO_RESGATADA', 409, 'Você já abriu o baú de hoje. Amanhã tem outro.');
+    if (estado === 'fechado') throw new GameError('MISSAO_INCOMPLETA', 409, `Complete ${BAU_MISSOES} missões do dia para abrir o baú.`);
+    await tx.claimMission(day, BAU_ID);
+    const xpGanho = BAU_XP[Math.floor(random() * BAU_XP.length)] ?? BAU_XP[0];
+    const stats = await loadStats(tx, now);
+    const next = { ...stats, xp: stats.xp + xpGanho };
+    await tx.saveStats(next);
+    return { xpGanho, progress: toProgress(next, await tx.plan(), now) };
   });
 }
 

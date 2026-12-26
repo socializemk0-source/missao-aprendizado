@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { BRAND, COMPANY, INSTAGRAM_URL } from '../app/nav';
@@ -34,8 +34,8 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
 ];
 
 const FAQ = [
-  { q: 'É grátis mesmo?', a: 'Sim. O plano grátis não pede cartão e não expira. O PRO libera tudo, sem limites, para quem quiser acelerar.' },
-  { q: 'De onde vêm as questões?', a: 'Hoje são questões autorais, escritas pela nossa equipe no estilo das principais bancas, sempre com explicação. Questões de provas oficiais entram identificadas com banca, órgão e ano, conferidas com o gabarito publicado.' },
+  { q: 'É grátis mesmo?', a: 'Sim. O plano grátis não pede cartão e não expira. Ele inclui os 5 primeiros capítulos da trilha, a prática com questões de provas oficiais, a revisão dos erros e 1 simulado por dia. Na trilha são 5 vidas, que voltam sozinhas; praticar e revisar não gastam vidas.' },
+  { q: 'De onde vêm as questões?', a: 'De dois lugares, e cada questão diz qual é o dela. Mais de 1.200 questões de provas oficiais, de 2021 a 2025, com banca, órgão e ano, conferidas com o gabarito publicado. E as questões da trilha, escritas pela nossa equipe no estilo das principais bancas. Todas têm explicação.' },
   { q: 'Serve para o meu concurso?', a: 'Começamos pelas disciplinas que mais caem em concursos: Português, Raciocínio Lógico, Informática, Direito Constitucional e Direito Administrativo. Novos conteúdos entram na trilha com frequência.' },
   { q: 'Como funciona a correção de redação?', a: 'Você escreve no app e a IA avalia pelos critérios da banca escolhida, com nota por critério e trechos para revisar. É uma nota estimada para treino, que não substitui a correção de um professor.' },
   { q: 'O PRO renova sozinho?', a: 'Não. O PRO é um pagamento único (PIX ou cartão) que vale por 30 dias ou por 1 ano. Quando acabar, você escolhe se quer continuar.' },
@@ -45,11 +45,21 @@ const FAQ = [
 export function Landing() {
   const { status } = useAuth();
   // Aviso deixado por outra tela (ex.: "Sua conta foi excluída").
-  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso;
+  const { state, hash: ancora } = useLocation();
+  const aviso = (state as { aviso?: string } | null)?.aviso;
   const signedIn = status === 'signedIn';
   const [cycle, setCycle] = useState<(typeof PRO_OPTIONS)[number]['id']>('monthly');
   const pro = PRO_OPTIONS.find((o) => o.id === cycle)!;
   const planosVisto = useAoAparecer('at_plans_section_viewed');
+
+  // Link que já chega com #desafio (o do compartilhar): a página só existe depois
+  // que o React monta, e aí o navegador já desistiu de procurar a âncora.
+  useEffect(() => {
+    const id = window.location.hash.slice(1) || ancora.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
+    // Só na chegada: os cliques dentro da página o navegador já resolve.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const primaryCta = signedIn
     ? <Link to="/jogar" className="btn btn-primary btn-lg">Continuar minha trilha</Link>
     : <Link to="/cadastro" className="btn btn-primary btn-lg">Começar grátis</Link>;
@@ -87,7 +97,7 @@ export function Landing() {
             <div className="lp-hero-text">
               <p className="eyebrow">Estudo para concursos em forma de aventura</p>
               <h1 className="landing-title">Sua aprovação, uma fase de cada vez.</h1>
-              <p className="lp-lead">Questões no estilo das bancas, explicação em cada resposta e uma trilha que mostra exatamente o próximo passo. Com o Tico do seu lado todos os dias.</p>
+              <p className="lp-lead">Mais de 1.200 questões de provas oficiais, explicação em cada resposta e uma trilha que mostra o próximo passo. Com o Tico do seu lado todos os dias.</p>
               <div className="landing-cta">
                 {primaryCta}
                 <a href="#desafio" className="btn btn-secondary btn-lg">Jogar o desafio de hoje</a>

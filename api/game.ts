@@ -4,6 +4,7 @@
 //        missoes | conquistas | disciplinas | ranking
 //        simulados | simulado&id= | jogos | plano | casa
 //   POST responder { questionId, choice, mode } | resgatar { missionId }
+//        abrir-bau {}
 //        simulado-iniciar { nivel, disciplinas, banca, quantidade, cronometro }
 //        simulado-entregar { id, respostas: { [questionId]: alternativa } }
 //        jogo-iniciar { tipo, disciplina? } | jogo-jogada { id, ...jogada }
@@ -23,7 +24,7 @@
 import { authenticate, type VerifyToken } from '../server/auth.js';
 import { actionSpec, BUCKETS, isAction, parseParams, type ParsedAction } from '../server/actions.js';
 import {
-  GameError, answer, claimMission, getChallengeSession, getMissions, getPhaseSession,
+  GameError, abrirBau, answer, claimMission, getBau, getChallengeSession, getMissions, getPhaseSession,
   getPracticeSession, getProgress, getRanking, getReviewSession, getSubjects, getTrail, studyDay, type GameStore,
 } from '../server/game.js';
 import { postgresGame } from '../server/game-pg.js';
@@ -61,7 +62,7 @@ async function executar(store: GameStore, userId: string, p: ParsedAction, now: 
     case 'revisar': return getReviewSession(store, userId, undefined, now);
     case 'pratica': return getPracticeSession(store, userId, p.params.disciplina);
     case 'desafio': return getChallengeSession(store, userId);
-    case 'missoes': return { missoes: await getMissions(store, userId, now) };
+    case 'missoes': return { missoes: await getMissions(store, userId, now), bau: await getBau(store, userId, now) };
     case 'conquistas': return { conquistas: await getAchievements(store, userId, now) };
     case 'disciplinas': return { disciplinas: await getSubjects(store, userId), assuntos: await getDominio(store, userId, now) };
     case 'ranking': return getRanking(store, userId, undefined, now);
@@ -74,6 +75,7 @@ async function executar(store: GameStore, userId: string, p: ParsedAction, now: 
     case 'casa-visual': return trocarVisual(store, userId, p.params.visual, now);
     case 'responder': return answer(store, userId, p.params, now);
     case 'resgatar': return claimMission(store, userId, p.params.missionId, now);
+    case 'abrir-bau': return abrirBau(store, userId, now);
     case 'simulado-iniciar': {
       const input = parseSimuladoInput(p.params);
       if (!input) throw new GameError('ACAO_INVALIDA', 400, 'Escolha nível, matérias e quantidade.');

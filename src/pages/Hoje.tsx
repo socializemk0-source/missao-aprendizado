@@ -8,6 +8,7 @@ import { carreira as carreiraDe } from '../../content/carreiras';
 import type { Plano, Tarefa, TarefaTipo } from '../../shared/estudo';
 import { Icon, type IconName } from '../components/Icon';
 import { Tico } from '../components/Tico';
+import { BauDeHoje } from '../game/Bau';
 import { LoadState, useLoad } from '../game/useLoad';
 import { game } from '../lib/game';
 import { Bar } from './Painel';
@@ -71,6 +72,8 @@ function Painel({ plano }: { plano: Plano }) {
         </div>
         <Bar value={Math.min(plano.feitasHoje, plano.metaQuestoes)} max={plano.metaQuestoes} label={`Meta do dia: ${plano.feitasHoje} de ${plano.metaQuestoes} questões`} />
       </section>
+
+      <BauDeHoje />
 
       <ul className="list-cards hoje-tarefas" aria-label="Tarefas de hoje">
         {plano.tarefas.map((t) => <TarefaCard key={t.id} tarefa={t} />)}

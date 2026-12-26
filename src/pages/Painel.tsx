@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Tico } from '../components/Tico';
 import { ListaConquistas } from '../casa/Conquistas';
+import { BauDoDia } from '../game/Bau';
 import { useProgress } from '../game/ProgressProvider';
 import { LoadState, useLoad } from '../game/useLoad';
 import { game } from '../lib/game';
@@ -53,6 +54,7 @@ export function Missoes() {
       <PageHead eyebrow="Missões diárias" title="Metas de hoje" text="Renovam à meia-noite (horário de Brasília). Complete e resgate o XP." />
       {message && <p className="alert alert-success" role="status">{message}</p>}
       <LoadState loaded={loaded}>
+        {loaded.data && <BauDoDia bau={loaded.data.bau} aoAbrir={loaded.reload} />}
         <ul className="list-cards">
           {loaded.data?.missoes.map((m) => {
             const complete = m.atual >= m.meta;

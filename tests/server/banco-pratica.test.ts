@@ -2,7 +2,7 @@
 // banco de questões (v2.questions). Prática, simulado, painel de matérias
 // e plano de estudos têm que enxergar o banco, não só a trilha.
 import { describe, expect, it } from 'vitest';
-import { fase, questao } from '../../content/trilha.js';
+import { FASES, fase, questao } from '../../content/trilha.js';
 import type { Questao } from '../../content/types.js';
 import { getPlano, saveStudyProfile } from '../../server/estudo.js';
 import { GameError, answer, getPracticeSession, getSubjects } from '../../server/game.js';
@@ -21,6 +21,7 @@ const penal = (n: number, dificuldade: 1 | 2 | 3 = 2): Questao => ({
   fonte: { tipo: 'oficial', banca: 'Cebraspe', orgao: 'PF', cargo: 'Agente', ano: 2025 },
 });
 const BANCO = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => penal(n, ((n % 3) + 1) as 1 | 2 | 3));
+const BANCO_PT: Questao[] = BANCO.map((q) => ({ ...q, id: q.id.replace('penal', 'pt'), disciplina: 'portugues', assunto: 'Crase' }));
 
 const PERFIL: PerfilEstudo = {
   carreira: 'policial', prova: 'Polícia Federal — Agente', banca: 'Cebraspe', dataProva: null,
@@ -60,13 +61,36 @@ describe('praticar uma matéria que só existe no banco', () => {
     expect(ids.indexOf(q.id)).toBe(-1);
   });
 
-  it('na trilha, a prática continua começando pelas fases abertas e completa com o banco', async () => {
-    const store = memoryGameStore({ questions: contentSource([{ ...penal(99), id: 'cb-pt-99', disciplina: 'portugues', assunto: 'Crase' }]) });
-    const s = await getPracticeSession(store, 'u1', 'portugues', 10, seq());
+  it('mistura a trilha aberta com o banco, uma de cada, começando pela trilha', async () => {
+    const store = memoryGameStore({ questions: contentSource(BANCO_PT) });
+    const ids = (await getPracticeSession(store, 'u1', 'portugues', 10, seq())).questoes.map((q) => q.id);
     const abertas = fase('fase-01-1')!.questoes;
-    expect(s.questoes.slice(0, 4).map((q) => q.id).sort()).toEqual([...abertas].sort());
-    expect(s.questoes[4]?.id).toBe('cb-pt-99');
-    expect(s.questoes).toHaveLength(5);
+    expect(ids).toHaveLength(10);
+    expect(new Set(ids).size).toBe(10);
+    expect(ids.filter((id) => abertas.includes(id)).sort()).toEqual([...abertas].sort());
+    expect(ids.slice(0, 8).map((id) => abertas.includes(id))).toEqual([true, false, true, false, true, false, true, false]);
+  });
+
+  it('com a trilha inteira dominada, a sessão vem do banco de provas', async () => {
+    const store = memoryGameStore({ plan: () => 'pro', questions: contentSource(BANCO_PT) });
+    // as fases abrem em sequência, passando por todas as matérias
+    const dominadas = FASES.flatMap((f) => f.questoes);
+    for (const id of dominadas) await answer(store, 'u1', { questionId: id, choice: questao(id)!.correta, mode: 'trilha' }, T0);
+    const ids = (await getPracticeSession(store, 'u1', 'portugues', 10, seq())).questoes.map((q) => q.id);
+    expect(ids).toHaveLength(10);
+    expect(ids.filter((id) => dominadas.includes(id))).toEqual([]);
+  });
+
+  it('a questão errada volta antes das dominadas, e as dominadas só completam a sessão', async () => {
+    const store = memoryGameStore({ questions: contentSource(BANCO_PT.slice(0, 3)) });
+    const [certa, errada] = fase('fase-01-1')!.questoes as [string, string];
+    await answer(store, 'u1', { questionId: certa, choice: questao(certa)!.correta, mode: 'pratica' }, T0);
+    const q = questao(errada)!;
+    await answer(store, 'u1', { questionId: errada, choice: (q.correta + 1) % q.alternativas.length, mode: 'pratica' }, T0);
+    const ids = (await getPracticeSession(store, 'u1', 'portugues', 10, seq())).questoes.map((x) => x.id);
+    expect(ids).toHaveLength(7);
+    expect(ids.at(-1)).toBe(certa);
+    expect(ids.indexOf(errada)).toBeLessThan(ids.indexOf(certa));
   });
 
   it('questão do banco fora da prática e da revisão continua recusada na trilha', async () => {

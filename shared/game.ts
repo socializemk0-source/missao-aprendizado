@@ -66,6 +66,7 @@ export interface AnswerResult {
   xpGanho: number;
   faseConcluida: { id: string; titulo: string; bonus: number } | null;
   acerto: number | null; // % dos alunos que acertam de primeira (null: poucas respostas ainda)
+  primeiraDoDia: boolean; // foi esta resposta que fez a sequência de dias subir
   progress: Progress;
 }
 
@@ -76,6 +77,17 @@ export interface Mission {
   atual: number;
   xp: number;
   resgatada: boolean;
+}
+
+// Baú do dia: abre com BAU_MISSOES missões completas (qualquer uma: quem já
+// fechou a trilha também consegue) e dá um destes valores, sorteado no servidor.
+export const BAU_MISSOES = 2;
+export const BAU_XP = [20, 25, 30, 40, 60] as const;
+
+export interface Bau {
+  estado: 'fechado' | 'pronto' | 'aberto';
+  feitas: number; // missões completas hoje (até `precisa`)
+  precisa: number;
 }
 
 export interface Achievement {

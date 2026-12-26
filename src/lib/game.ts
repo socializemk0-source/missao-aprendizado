@@ -1,5 +1,5 @@
 import type {
-  Achievement, AnswerResult, JogadaResultado, JogoFim, JogoResumo, JogoRodada, JogoTipo, Mission, Mode, Nivel, Progress,
+  Achievement, AnswerResult, Bau, JogadaResultado, JogoFim, JogoResumo, JogoRodada, JogoTipo, Mission, Mode, Nivel, Progress,
   RankingEntry, Session, SimuladoOpcoes, SimuladoResultado, SimuladoSessao, SubjectStats, TrailChapter,
 } from '../../shared/game';
 import type { DisciplinaId } from '../../content/types';
@@ -39,7 +39,7 @@ export const game = {
   review: () => get<Session>('revisar'),
   practice: (disciplina: string) => get<Session>('pratica', { disciplina }),
   challenge: () => get<Session>('desafio'),
-  missions: () => get<{ missoes: Mission[] }>('missoes'),
+  missions: () => get<{ missoes: Mission[]; bau: Bau }>('missoes'),
   achievements: () => get<{ conquistas: Achievement[] }>('conquistas'),
   subjects: () => get<{ disciplinas: SubjectStats[]; assuntos: DominioAssunto[] }>('disciplinas'),
   plano: () => get<PlanoResposta>('plano'),
@@ -47,6 +47,7 @@ export const game = {
   ranking: () => get<{ top: RankingEntry[]; voce: RankingEntry }>('ranking'),
   answer: (questionId: string, choice: number, mode: Mode) => post<AnswerResult>('responder', { questionId, choice, mode }),
   claim: (missionId: string) => post<{ xpGanho: number; progress: Progress }>('resgatar', { missionId }),
+  abrirBau: () => post<{ xpGanho: number; progress: Progress }>('abrir-bau', {}),
   simulados: () => get<SimuladoOpcoes>('simulados'),
   simulado: (id: string) => get<{ estado: 'aberto'; sessao: SimuladoSessao } | { estado: 'entregue'; resultado: SimuladoResultado }>('simulado', { id }),
   startSimulado: (input: { nivel: Nivel; disciplinas: DisciplinaId[]; banca: string | null; quantidade: number; cronometro: boolean }) =>
