@@ -16,6 +16,7 @@ let online = true;
 let waiting: ServiceWorker | null = null;
 let updateRequested = false;
 let reloading = false;
+let recarregar: () => void = () => globalThis.location.reload();
 let started = false;
 let version = 0;
 const listeners = new Set<() => void>();
@@ -81,6 +82,7 @@ export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unava
 export async function registerServiceWorker(reload: () => void = () => globalThis.location.reload()): Promise<void> {
   const sw = globalThis.navigator?.serviceWorker;
   if (!sw) return;
+  recarregar = reload;
   try {
     const reg = await sw.register('/sw.js');
     const ready = (w: ServiceWorker) => {
@@ -118,6 +120,8 @@ export async function registerServiceWorker(reload: () => void = () => globalThi
 
 export function applyUpdate(): void {
   if (!waiting) return;
+  // Já assumiu (ligar os lembretes faz isso): só falta recarregar a página.
+  if (waiting.state === 'activated') return recarregar();
   updateRequested = true;
   waiting.postMessage({ type: 'SKIP_WAITING' });
 }

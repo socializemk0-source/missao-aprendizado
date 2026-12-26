@@ -50,6 +50,14 @@ a.phase-node:hover { border-color: var(--primary-soft-border); background: var(-
 .quiz-hearts { color: #e11d48; font-weight: 800; }
 .quiz-timer { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--primary-strong); min-width: 44px; text-align: right; }
 .quiz-question { font-size: 21px; line-height: 1.35; margin: 4px 0 18px; color: var(--heading); }
+.quiz-contexto { margin: 4px 0 10px; font-size: 16px; line-height: 1.6; color: var(--fg); }
+.quiz-contexto p { margin: 0 0 10px; white-space: pre-line; }
+.quiz-texto { border: 2px solid var(--border); border-radius: 14px; padding: 12px 16px; background: var(--surface-2); max-height: 50vh; overflow: auto; }
+.quiz-texto summary { cursor: pointer; font-weight: 800; color: var(--heading); margin-bottom: 8px; }
+.quiz-texto p { text-indent: 1.5em; }
+.quiz-texto p:last-child { text-indent: 0; font-size: 13px; color: var(--muted-fg); }
+.quiz-comando { margin: 0 0 6px; font-size: 15px; color: var(--muted-fg); }
+.sim-review-q { white-space: pre-line; }
 .quiz-footer {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   padding: 16px 18px; border-radius: 18px; background: var(--surface); border: 2px solid var(--border);
@@ -110,6 +118,8 @@ a.phase-node:hover { border-color: var(--primary-soft-border); background: var(-
   /* Verificar/Continuar sempre à mão, logo acima do menu de baixo. */
   .quiz-footer { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 -6px 18px rgba(29, 51, 72, .08); }
   .quiz-feedback p { font-size: 14px; }
+  .fim-principal { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; background: var(--surface); padding: 10px 0; }
+  .fim-principal .btn { width: 100%; }
   .mission, .subject { flex-wrap: wrap; }
 }
 
@@ -265,7 +275,7 @@ a.phase-node:hover { border-color: var(--primary-soft-border); background: var(-
 @keyframes slide-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes float-up { 0% { opacity: 0; transform: translateY(6px) scale(.9); } 20% { opacity: 1; transform: translateY(0) scale(1.05); } 100% { opacity: 0; transform: translateY(-46px) scale(1); } }
 @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.3); } 100% { transform: scale(1); } }
-@keyframes fall { 0% { transform: translate3d(0, -20px, 0) rotate(var(--r)); opacity: 1; } 100% { transform: translate3d(0, 110vh, 0) rotate(calc(var(--r) + 540deg)); opacity: .9; } }
+@keyframes fall { 80% { opacity: .9; } 0% { transform: translate3d(0, -20px, 0) rotate(var(--r)); opacity: 1; } 100% { transform: translate3d(0, 110vh, 0) rotate(calc(var(--r) + 540deg)); opacity: 0; } }
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.08) rotate(-3deg); } }
 
 .page-enter { animation: enter-up .28s ease-out both; }
@@ -289,7 +299,7 @@ a.phase-node:hover, .island a:hover { transform: translateY(-2px); }
 }
 .combo-badge { justify-self: start; font-size: 13px; font-weight: 800; color: var(--warn-fg); background: var(--warn-soft); border: 1px solid var(--warn-border); border-radius: 999px; padding: 3px 10px; }
 
-.quiz-end { position: relative; overflow: hidden; }
+.quiz-end { position: relative; overflow: clip; }
 .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .confetti i {
   position: absolute; top: -12px; left: var(--x); width: 8px; height: 12px; border-radius: 2px;
@@ -301,6 +311,57 @@ html[data-motion='off'] .xp-float { display: none; }
 @media (prefers-reduced-motion: reduce) {
   :is(.page-enter, .demo-option, .quiz-footer, .stat-num, .stat-flame svg, .list-cards > li, .trail-phases > li, .badge-grid > li, .map > li, .confetti i) { animation: none; }
   .xp-float { display: none; }
+}
+
+/* ---------- Fim da sessão: sequência, missões, baú e próxima fase ---------- */
+.quiz-bar.is-quente > span { background: linear-gradient(90deg, var(--orange), var(--gold)); }
+.combo-badge { animation: bump .4s ease-out; }
+.combo-badge.is-forte { background: var(--orange); border-color: var(--orange); color: #3b1d00; font-size: 15px; }
+.quiz-stats.is-animado li { animation: enter-up .35s ease-out both; }
+.quiz-stats.is-animado li:nth-child(2) { animation-delay: .15s; font-size: 20px; }
+.quiz-end > :is(.fim-sequencia, .fim-missoes, .bau, .proximo) { width: 100%; text-align: left; }
+.fim-sequencia { display: flex; align-items: center; gap: 14px; background: var(--warn-soft); border: 2px solid var(--warn-border); border-radius: 18px; padding: 14px 16px; color: var(--warn-fg); animation: enter-up .4s ease-out .2s both; }
+.fim-sequencia > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.fim-sequencia strong { font-size: 19px; }
+.fim-chama { color: var(--orange); display: grid; animation: flicker 1.6s ease-in-out infinite; }
+.fim-dias { display: flex; gap: 6px; list-style: none; padding: 0; margin: 8px 0 0; }
+.fim-dias li { flex: 1; max-width: 34px; height: 9px; border-radius: 99px; background: var(--warn-border); }
+.fim-dias :is(.is-feito, .is-hoje) { background: var(--orange); }
+.fim-dias .is-hoje { animation: bump .5s ease-out .6s both; }
+.fim-missoes { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+.fim-missoes li { display: flex; align-items: center; gap: 14px; min-height: 40px; }
+.bau { display: flex; align-items: center; gap: 14px; padding: 14px 16px; position: relative; overflow: hidden; }
+.bau.is-pronto { border-color: var(--gold); background: var(--gold-soft); color: #5b3a00; }
+.bau.is-pronto .muted { color: inherit; }
+.bau-desenho { width: 72px; flex: none; overflow: visible; }
+.bau.is-pronto .bau-desenho { animation: shake 1s ease-in-out .8s 3; }
+.bau-tampa { transform-origin: 12px 42px; transition: transform .45s cubic-bezier(.2, 1.4, .4, 1); }
+.bau-desenho.is-aberto .bau-tampa { transform: translateY(-6px) rotate(-28deg); }
+.bau-texto { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.bau-ganhou { font-weight: 800; font-size: 20px; color: var(--gold-fg); animation: bump .5s ease-out; }
+.bau-erro { color: var(--danger-fg); font-size: 14px; }
+.convite-lembrete { display: flex; align-items: flex-start; gap: 14px; width: 100%; margin: 0; padding: 14px 16px; text-align: left; border: 2px solid var(--primary-soft-border); border-radius: 18px; background: var(--surface); }
+.convite-lembrete > svg { color: var(--primary-strong); flex: none; }
+.convite-lembrete > div { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.convite-lembrete.is-ligado { align-items: center; color: var(--ok-fg); font-weight: 700; }
+.convite-lembrete .convite-erro { color: var(--danger-fg); font-size: 14px; }
+.convite-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.convite-nao { background: none; border: 0; padding: 10px 6px; min-height: 44px; font: inherit; font-weight: 700; color: var(--text-2); cursor: pointer; }
+.fim-principal { width: 100%; display: flex; justify-content: center; margin-top: 8px; }
+.fim-principal:empty { display: none; }
+.bau + .list-cards { margin-top: 14px; }
+.fim-espera { opacity: .45; }
+.fim-salvo { font-size: 14px; margin: 4px 0 0; }
+@media (max-width: 640px) {
+  .quiz-end-tico { width: 112px; }
+  .bau { flex-wrap: wrap; }
+  .bau .btn { width: 100%; }
+}
+html[data-motion='off'] :is(.combo-badge, .quiz-stats li, .fim-sequencia, .fim-chama, .fim-dias li, .bau-desenho, .bau-ganhou) { animation: none; }
+html[data-motion='off'] .bau-tampa { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.combo-badge, .quiz-stats li, .fim-sequencia, .fim-chama, .fim-dias li, .bau-desenho, .bau-ganhou) { animation: none; }
+  .bau-tampa { transition: none; }
 }
 
 /* ---------- Jogos ---------- */
@@ -434,6 +495,16 @@ html[data-motion='on'] .mem-carta.is-aberta { animation: pop .3s ease-out; }
 .hoje-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .hoje-head .page-title { margin: 2px 0 4px; }
 .hoje-head .eyebrow::first-letter { text-transform: uppercase; }
+.hoje-contagem {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 12px 16px; border-radius: 14px;
+  background: var(--primary-soft); color: var(--heading); font-size: 16px;
+}
+.hoje-contagem strong { font-size: 22px; font-weight: 900; color: var(--primary-deep); }
+.hoje-desafio { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; text-decoration: none; color: inherit; }
+.hoje-desafio > span:nth-child(2) { display: grid; gap: 2px; flex: 1; }
+.hoje-desafio .muted { font-size: 14px; }
+.hoje-desafio-ir { font-weight: 800; color: var(--primary-deep); white-space: nowrap; }
+.hoje-desafio:hover { border-color: var(--primary-soft-border); }
 .hoje-meta { display: grid; gap: 10px; padding: 18px 20px; max-width: 760px; margin-bottom: 12px; }
 .hoje-meta-text { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .hoje-tarefas { margin-bottom: 10px; }
@@ -486,3 +557,9 @@ html[data-motion='on'] .mem-carta.is-aberta { animation: pop .3s ease-out; }
   .tarefa .btn { width: 100%; }
   .assuntos li { flex-wrap: wrap; }
 }
+
+/* Onboarding: matérias agrupadas (básicas, direito, gestão, específicas). */
+.onboarding-grupo { margin-top: 16px; }
+.onboarding-grupo legend { font-weight: 700; font-size: 0.95rem; color: var(--muted, #667085); }
+.onboarding-grupo .choice { padding: 10px 12px; }
+.onboarding-grupo .pill { margin-left: auto; }

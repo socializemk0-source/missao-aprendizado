@@ -19,7 +19,7 @@ function EscolhaCookies() {
 
 export function Privacidade() {
   return (
-    <LegalShell title="Política de privacidade" updated="06/10/2026">
+    <LegalShell title="Política de privacidade" updated="26/12/2026">
       <p>Quem cuida dos seus dados (o controlador, pela LGPD) é {COMPANY.name}, CNPJ {COMPANY.cnpj}.</p>
 
       <h2>Quais dados guardamos</h2>
@@ -29,6 +29,7 @@ export function Privacidade() {
         <li><strong>Estudo:</strong> suas respostas, progresso, XP, missões, revisões, simulados, rodadas dos jogos e redações enviadas.</li>
         <li><strong>Pagamentos:</strong> o plano comprado, o valor, a data e o número do pagamento no Mercado Pago. Não recebemos dados de cartão.</li>
         <li><strong>Lista de e-mails:</strong> nome e e-mail de quem pede para receber nossas dicas, com a data da autorização.</li>
+        <li><strong>Lembretes de estudo:</strong> se você ligar, o horário escolhido, o endereço de notificação que o seu navegador cria para este aparelho e os dias em que mandamos um lembrete.</li>
         <li><strong>No seu aparelho:</strong> preferências de aparência e som e o rascunho da redação ficam só no navegador, não no nosso servidor.</li>
       </ul>
 
@@ -44,6 +45,7 @@ export function Privacidade() {
         <li><strong>Cloudflare (Turnstile):</strong> confere, no login, no cadastro e na lista de contatos da página inicial, que quem está entrando não é um robô.</li>
         <li><strong>GitHub:</strong> guarda as cópias de segurança do banco, criptografadas (só nós temos a senha).</li>
         <li><strong>Meta (Facebook e Instagram):</strong> o pixel da Meta mede os nossos anúncios (páginas visitadas, cliques nos botões, até onde você rolou a página, cadastro e compra). Não enviamos seu nome, e-mail nem suas respostas.</li>
+        <li><strong>Serviço de notificações do seu navegador</strong> (Google, Apple, Mozilla ou Microsoft): só se você ligar os lembretes. Ele entrega o aviso ao seu aparelho; o texto vai criptografado. Para parar, desligue no Perfil.</li>
         <li><strong>Resend:</strong> envia os e-mails de confirmação de cadastro e de troca de senha.</li>
       </ul>
       <p>No ranking, os outros alunos veem só o seu primeiro nome e o seu XP.</p>

@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Icon } from '../components/Icon';
 import { Tico } from '../components/Tico';
+import { ListaConquistas } from '../casa/Conquistas';
+import { BauDoDia } from '../game/Bau';
 import { useProgress } from '../game/ProgressProvider';
 import { LoadState, useLoad } from '../game/useLoad';
 import { game } from '../lib/game';
@@ -53,6 +54,7 @@ export function Missoes() {
       <PageHead eyebrow="Missões diárias" title="Metas de hoje" text="Renovam à meia-noite (horário de Brasília). Complete e resgate o XP." />
       {message && <p className="alert alert-success" role="status">{message}</p>}
       <LoadState loaded={loaded}>
+        {loaded.data && <BauDoDia bau={loaded.data.bau} aoAbrir={loaded.reload} />}
         <ul className="list-cards">
           {loaded.data?.missoes.map((m) => {
             const complete = m.atual >= m.meta;
@@ -87,17 +89,9 @@ export function Conquistas() {
   return (
     <>
       <PageHead eyebrow="Conquistas" title={`${done} de ${loaded.data?.conquistas.length ?? '…'} conquistadas`} />
+      <p className="muted">Cada conquista libera móveis, pisos e paredes para a <Link to="/casa">Casa do Tico</Link>.</p>
       <LoadState loaded={loaded}>
-        <ul className="badge-grid">
-          {loaded.data?.conquistas.map((c) => (
-            <li key={c.id} className={`card badge ${c.conquistada ? 'is-earned' : ''}`}>
-              <span className="badge-icon" aria-hidden="true"><Icon name={c.conquistada ? 'medal' : 'star'} /></span>
-              <strong>{c.titulo}</strong>
-              <span className="muted">{c.descricao}</span>
-              <span className="visually-hidden">{c.conquistada ? 'Conquistada' : 'Ainda não conquistada'}</span>
-            </li>
-          ))}
-        </ul>
+        {loaded.data && <ListaConquistas conquistas={loaded.data.conquistas} />}
       </LoadState>
     </>
   );
@@ -142,20 +136,20 @@ export function Disciplinas() {
   const loaded = useLoad(game.subjects, []);
   return (
     <>
-      <PageHead eyebrow="Disciplinas" title="Seu desempenho por matéria" text="Pratique as questões das fases que você já abriu. Praticar não gasta vidas." />
+      <PageHead eyebrow="Disciplinas" title="Seu desempenho por matéria" text="Pratique as questões das fases que você já abriu e as do banco de provas. Praticar não gasta vidas." />
       <LoadState loaded={loaded}>
         <ul className="list-cards">
           {loaded.data?.disciplinas.map((d) => (
             <li key={d.disciplina} className="card subject">
               <div className="mission-main">
-                <strong>{d.nome}</strong>
+                <strong>{d.nome}{d.noPlano && <span className="pill">No seu plano</span>}</strong>
                 <Bar value={d.dominadas} max={d.total} label={`${d.nome}: ${d.dominadas} de ${d.total} dominadas`} />
                 <span className="muted">{d.dominadas}/{d.total} dominadas{d.pendentes ? ` · ${d.pendentes} para revisar` : ''}</span>
               </div>
               {d.liberadas > 0 ? (
                 <Link to={`/praticar/${d.disciplina}`} className="btn btn-secondary">Praticar</Link>
               ) : (
-                <span className="pill">Abre na trilha</span>
+                <span className="pill">{d.total > 0 ? 'Abre na trilha' : 'Em breve'}</span>
               )}
             </li>
           ))}

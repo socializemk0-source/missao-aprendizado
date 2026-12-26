@@ -21,7 +21,8 @@ antes de lançar e antes de um teste de invasão (pentest).
 | CORS | A API só libera leitura para `https://www.aprovatico.com.br` (`vercel.json`); o app chama a API do mesmo endereço, então prévias e o domínio sem `www` seguem funcionando. Sem `Access-Control-Allow-Credentials` |
 | Nome do aluno | Só letras, números, espaço e `. ' ’ - _ ( )` (`shared/nome.ts`, conferido no servidor). Cidade, concurso e banca não aceitam `<` e `>`. O nome vindo do Google e nomes antigos passam pelo mesmo filtro antes de aparecer no ranking |
 | Dados pessoais | O ranking mostra só o primeiro nome. Os logs de erro não levam nome, e-mail nem id (`server/log.ts`) |
-| Excluir a conta (LGPD) | Perfil → Excluir minha conta (confirmação escrita). Apaga perfil, progresso, respostas, plano, redações, simulados, jogos, compras não pagas, contadores de limite e o e-mail da lista; depois remove o login no Supabase. Ficam só os registros de pagamento, exigidos por lei, sem nome nem e-mail (`server/conta.ts`) |
+| Excluir a conta (LGPD) | Perfil → Excluir minha conta (confirmação escrita). Apaga perfil, progresso, respostas, plano, redações, simulados, jogos, lembretes, compras não pagas, contadores de limite e o e-mail da lista; depois remove o login no Supabase. Ficam só os registros de pagamento, exigidos por lei, sem nome nem e-mail (`server/conta.ts`) |
+| Lembretes | O navegador manda ao servidor o endereço de notificação do aparelho; só aceitamos os serviços do Google, Apple, Mozilla e Microsoft (o servidor nunca chama outro lugar). O disparo exige `CRON_SECRET`, comparado em tempo constante. O texto vai criptografado e não leva nome, e-mail nem concurso |
 | Dependências | Dependabot abre PR quando sai correção; o CI roda `npm audit` e barra falha alta ou crítica nas dependências do app |
 
 ## O que configurar (dono do projeto)

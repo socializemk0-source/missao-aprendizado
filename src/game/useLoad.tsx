@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 
 export interface Loaded<T> {
@@ -17,8 +17,13 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loaded<T> {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps);
 
+  const anterior = useRef(run);
+
   useEffect(() => {
     let active = true;
+    // Outra fase ou outra rodada: some com a anterior. "Tentar de novo" mantém o que está na tela.
+    if (anterior.current !== run) setData(null);
+    anterior.current = run;
     setLoading(true);
     setError(null);
     run()

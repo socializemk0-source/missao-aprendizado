@@ -62,6 +62,8 @@ jobs:
           MERCADOPAGO_ACCESS_TOKEN: canario-mercadopago-token
           MERCADOPAGO_WEBHOOK_SECRET: canario-mercadopago-webhook
           OPENAI_API_KEY: canario-openai-key
+          VAPID_PRIVATE_KEY: canario-vapid-private
+          CRON_SECRET: canario-cron-secret
           SUPABASE_DB_URL: canario-db-url
           BACKUP_PASSPHRASE: canario-backup
       - name: Nenhum segredo no bundle do navegador
@@ -73,5 +75,7 @@ jobs:
           MERCADOPAGO_ACCESS_TOKEN: canario-mercadopago-token
           MERCADOPAGO_WEBHOOK_SECRET: canario-mercadopago-webhook
           OPENAI_API_KEY: canario-openai-key
+          VAPID_PRIVATE_KEY: canario-vapid-private
+          CRON_SECRET: canario-cron-secret
           SUPABASE_DB_URL: canario-db-url
           BACKUP_PASSPHRASE: canario-backup

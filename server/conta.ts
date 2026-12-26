@@ -14,7 +14,7 @@ export interface ContaStore {
 // Tabelas com user_id que são apagadas por completo.
 const TABELAS = [
   'question_state', 'answers', 'phase_completions', 'mission_claims', 'user_stats',
-  'essays', 'simulados', 'game_rounds', 'study_plans', 'idempotency_keys', 'profiles',
+  'essays', 'simulados', 'game_rounds', 'study_plans', 'casa_tico', 'idempotency_keys', 'profiles',
 ] as const;
 
 // Conexão privilegiada (server/db.ts): cada DELETE filtra pelo dono — userId
@@ -23,6 +23,11 @@ export const postgresConta: ContaStore = {
   async excluir(userId, email) {
     await db().transaction(async (tx) => {
       for (const t of TABELAS) await tx.execute(sql`delete from ${sql.raw(`v2.${t}`)} where user_id = ${userId}`);
+      // Migração 0059: se ainda não rodou, a exclusão da conta continua valendo.
+      for (const t of ['push_inscricoes', 'lembretes_enviados']) {
+        const r = await tx.execute(sql`select to_regclass(${`v2.${t}`}) is not null as existe`);
+        if ((r as unknown as { rows: { existe: boolean }[] }).rows[0]?.existe) await tx.execute(sql`delete from ${sql.raw(`v2.${t}`)} where user_id = ${userId}`);
+      }
       await tx.execute(sql`delete from v2.checkouts where user_id = ${userId} and paid = false`);
       await tx.execute(sql`delete from v2.rate_limits where chave like ${`%:${userId}`}`);
       if (email) await tx.execute(sql`delete from v2.leads where email = ${email.trim().toLowerCase()}`);
