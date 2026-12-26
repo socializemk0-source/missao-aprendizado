@@ -8,4 +8,5 @@ description = "valores falsos dos testes (não são chaves)"
 regexes = [
   '''eyJhbGciOiJIUzI1NiJ9\.eyJyb2xlIjoic2VydmljZV9yb2xlIn0\.assinatura''',
   '''tok-0123456789-secreto''',
+  '''re_teste_123456789''',
 ]

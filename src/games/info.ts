@@ -31,6 +31,7 @@ export const TIPO_DO_SLUG: Record<string, JogoTipo> = Object.fromEntries(
   (Object.keys(JOGO_INFO) as JogoTipo[]).map((t) => [JOGO_INFO[t].slug, t]),
 );
 
+// Matérias que têm conteúdo nos jogos (content/jogos.ts, DISCIPLINAS_JOGOS).
 export const MATERIAS: { id: DisciplinaId; nome: string }[] = [
   { id: 'portugues', nome: 'Português' },
   { id: 'rlm', nome: 'Raciocínio Lógico' },

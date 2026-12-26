@@ -27,11 +27,14 @@
 .settings-hint { margin: -6px 0 14px; }
 .switch-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; font-weight: 700; }
 .switch-row input { width: 20px; height: 20px; accent-color: var(--primary); flex-shrink: 0; }
+.lembretes-email { align-items: flex-start; margin-top: 14px; padding-bottom: 0; }
+.lembretes-email .field-hint { display: block; font-weight: 400; overflow-wrap: anywhere; }
+.lembretes-nota { margin: 0; font-size: 14px; }
 .field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
 /* ---------- App instalável (PWA) ---------- */
 .install-done { margin: 0; font-weight: 700; color: var(--ok-fg); }
-.install-card .btn { display: inline-flex; align-items: center; gap: 8px; }
+:is(.install-card, .lembretes-card) .btn { display: inline-flex; align-items: center; gap: 8px; }
 .install-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
 .install-inline-icon { vertical-align: -3px; color: var(--primary-strong); }
 

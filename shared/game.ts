@@ -1,6 +1,7 @@
 // Tipos trocados entre o servidor (api/game.ts) e as telas. Só tipos e
 // constantes — nada de conteúdo com gabarito vem para cá.
 
+import type { ConquistaCategoria } from './conquistas.js';
 import type { Dificuldade, DisciplinaId, Fonte } from '../content/types.js';
 
 export type Plan = 'free' | 'pro';
@@ -65,6 +66,7 @@ export interface AnswerResult {
   xpGanho: number;
   faseConcluida: { id: string; titulo: string; bonus: number } | null;
   acerto: number | null; // % dos alunos que acertam de primeira (null: poucas respostas ainda)
+  primeiraDoDia: boolean; // foi esta resposta que fez a sequência de dias subir
   progress: Progress;
 }
 
@@ -77,17 +79,33 @@ export interface Mission {
   resgatada: boolean;
 }
 
+// Baú do dia: abre com BAU_MISSOES missões completas (qualquer uma: quem já
+// fechou a trilha também consegue) e dá um destes valores, sorteado no servidor.
+export const BAU_MISSOES = 2;
+export const BAU_XP = [20, 25, 30, 40, 60] as const;
+
+export interface Bau {
+  estado: 'fechado' | 'pronto' | 'aberto';
+  feitas: number; // missões completas hoje (até `precisa`)
+  precisa: number;
+}
+
 export interface Achievement {
   id: string;
   titulo: string;
   descricao: string;
+  categoria: ConquistaCategoria;
+  meta: number;
+  atual: number; // vai até a meta
+  premios: string[]; // o que libera na Casa do Tico (shared/casa.ts)
   conquistada: boolean;
 }
 
 export interface SubjectStats {
   disciplina: DisciplinaId;
   nome: string;
-  total: number;
+  noPlano: boolean; // está nas matérias do plano de estudos do aluno
+  total: number; // questões da trilha + do banco liberadas para o plano
   liberadas: number;
   dominadas: number;
   pendentes: number; // errou por último e ainda não corrigiu
@@ -103,7 +121,7 @@ export interface RankingEntry {
 export type GameErrorCode =
   | 'QUESTAO_INEXISTENTE' | 'FASE_BLOQUEADA' | 'PLANO_PRO' | 'SEM_VIDAS' | 'ALTERNATIVA_INVALIDA' | 'MISSAO_INCOMPLETA'
   | 'MISSAO_RESGATADA' | 'SEM_CONTEUDO' | 'ACAO_INVALIDA' | 'LIMITE_SIMULADO' | 'POUCAS_QUESTOES' | 'SIMULADO_ABERTO'
-  | 'SIMULADO_INEXISTENTE' | 'JOGO_INEXISTENTE' | 'JOGO_ENCERRADO' | 'JOGO_RAPIDO';
+  | 'SIMULADO_INEXISTENTE' | 'JOGO_INEXISTENTE' | 'JOGO_ENCERRADO' | 'JOGO_RAPIDO' | 'ITEM_BLOQUEADO' | 'LUGAR_INVALIDO';
 
 // ---------------------------------------------------------------- Simulado
 export type Nivel = 'facil' | 'medio' | 'dificil' | 'misto';
@@ -127,7 +145,7 @@ export interface SimuladoResumo {
 }
 
 export interface SimuladoOpcoes {
-  disciplinas: { id: DisciplinaId; nome: string }[];
+  disciplinas: { id: DisciplinaId; nome: string }[]; // só as que têm questão para o plano do aluno
   bancas: string[];
   // Quantas questões existem por disciplina × banca (ou estilo) × dificuldade.
   contagem: { disciplina: DisciplinaId; banca: string | null; dificuldade: Dificuldade; n: number }[];

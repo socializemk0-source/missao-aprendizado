@@ -8,6 +8,7 @@ import { Landing } from '../pages/Landing';
 import { Privacidade } from '../pages/Privacidade';
 import { Termos } from '../pages/Termos';
 import { RedefinirSenha } from '../pages/RedefinirSenha';
+import { SairDoLembrete } from '../pages/SairDoLembrete';
 import { lazyPage } from './lazyPage';
 import { NAV } from './nav';
 
@@ -30,6 +31,7 @@ const Professor = lazyPage(() => import('../pages/Professor').then((m) => m.Prof
 const Comecar = lazyPage(() => import('../pages/Comecar').then((m) => m.Comecar));
 const Aventura = lazyPage(() => import('../pages/Painel').then((m) => m.Aventura));
 const Conquistas = lazyPage(() => import('../pages/Painel').then((m) => m.Conquistas));
+const Casa = lazyPage(() => import('../pages/Casa').then((m) => m.Casa));
 const Disciplinas = lazyPage(() => import('../pages/Painel').then((m) => m.Disciplinas));
 const Missoes = lazyPage(() => import('../pages/Painel').then((m) => m.Missoes));
 const Ranking = lazyPage(() => import('../pages/Painel').then((m) => m.Ranking));
@@ -48,6 +50,7 @@ const READY: Record<string, ReactElement> = {
   '/jogos': <JogosHub />,
   '/revisar': <Revisar />,
   '/conquistas': <Conquistas />,
+  '/casa': <Casa />,
 };
 
 function NotFound() {
@@ -76,6 +79,7 @@ const pages: RouteObject[] = [
   { path: '/entrar', element: <Entrar /> },
   { path: '/cadastro', element: <Cadastro /> },
   { path: '/redefinir-senha', element: <RedefinirSenha /> },
+  { path: '/sair-do-lembrete', element: <SairDoLembrete /> },
   { path: '/privacidade', element: <Privacidade /> },
   { path: '/termos', element: <Termos /> },
   {

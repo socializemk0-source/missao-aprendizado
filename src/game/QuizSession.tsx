@@ -11,10 +11,12 @@ import { Icon } from '../components/Icon';
 import { Tico } from '../components/Tico';
 import { ApiError } from '../lib/api';
 import { fonteLabel, game, timeUntil } from '../lib/game';
-import { play } from '../lib/sound';
+import { play, tomDoCombo, vibrar } from '../lib/sound';
 import { useProgress } from './ProgressProvider';
+import { Enunciado } from './Enunciado';
+import { FimDaSessao } from './FimDaSessao';
 
-interface Summary { answered: number; correct: number; xp: number; phaseDone: AnswerResult['faseConcluida'] }
+interface Summary { answered: number; correct: number; xp: number; phaseDone: AnswerResult['faseConcluida']; primeiraDoDia: boolean }
 
 export function QuizSession({ session, timeLimitSec, exitTo = '/jogar', nextLabel, onNext }: {
   session: Session;
@@ -31,7 +33,7 @@ export function QuizSession({ session, timeLimitSec, exitTo = '/jogar', nextLabe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [noHearts, setNoHearts] = useState<string | null>(null);
-  const [summary, setSummary] = useState<Summary>({ answered: 0, correct: 0, xp: 0, phaseDone: null });
+  const [summary, setSummary] = useState<Summary>({ answered: 0, correct: 0, xp: 0, phaseDone: null, primeiraDoDia: false });
   const [finished, setFinished] = useState(session.questoes.length === 0);
   const [secondsLeft, setSecondsLeft] = useState(timeLimitSec ?? 0);
   // Acertos seguidos nesta sessão: a partir de 3 aparece o selo de sequência.
@@ -56,13 +58,16 @@ export function QuizSession({ session, timeLimitSec, exitTo = '/jogar', nextLabe
       const r = await game.answer(current.id, selected, session.mode);
       setResult(r);
       setProgress(r.progress);
-      setCombo((c) => (r.correct ? c + 1 : 0));
-      play(r.correct ? 'acerto' : 'erro');
+      const seguidos = r.correct ? combo + 1 : 0;
+      setCombo(seguidos);
+      play(r.correct ? 'acerto' : 'erro', tomDoCombo(seguidos));
+      vibrar(r.correct ? 15 : [30, 40, 30]);
       setSummary((s) => ({
         answered: s.answered + 1,
         correct: s.correct + (r.correct ? 1 : 0),
         xp: s.xp + r.xpGanho,
         phaseDone: r.faseConcluida ?? s.phaseDone,
+        primeiraDoDia: s.primeiraDoDia || r.primeiraDoDia,
       }));
     } catch (err) {
       if (err instanceof ApiError && err.code === 'SEM_VIDAS') {
@@ -135,15 +140,19 @@ export function QuizSession({ session, timeLimitSec, exitTo = '/jogar', nextLabe
         {summary.answered === 0 ? (
           <p className="muted">{session.subtitulo}</p>
         ) : (
-          <ul className="quiz-stats">
+          <ul className="quiz-stats is-animado">
             <li><strong>{summary.correct}</strong> acertos em <strong>{summary.answered}</strong> respostas</li>
             <li><strong>+{summary.xp} XP</strong>{summary.phaseDone ? ` (inclui +${summary.phaseDone.bonus} de bônus da fase)` : ''}</li>
           </ul>
         )}
-        <div className="quiz-end-actions">
-          {onNext && nextLabel && <button type="button" className="btn btn-primary" onClick={onNext}>{nextLabel}</button>}
-          <Link to={exitTo} className={`btn ${onNext ? 'btn-secondary' : 'btn-primary'}`}>Voltar</Link>
-        </div>
+        {summary.answered > 0 ? (
+          <FimDaSessao sequencia={summary.primeiraDoDia ? progress?.streak ?? 0 : 0} exitTo={exitTo} nextLabel={nextLabel} onNext={onNext} />
+        ) : (
+          <div className="quiz-end-actions">
+            {onNext && nextLabel && <button type="button" className="btn btn-primary" onClick={onNext}>{nextLabel}</button>}
+            <Link to={exitTo} className={`btn ${onNext ? 'btn-secondary' : 'btn-primary'}`}>Voltar</Link>
+          </div>
+        )}
       </div>
     );
   }
@@ -158,7 +167,7 @@ export function QuizSession({ session, timeLimitSec, exitTo = '/jogar', nextLabe
     <div className="quiz">
       <div className="quiz-top">
         <Link to={exitTo} className="quiz-close" aria-label="Sair da sessão"><span aria-hidden="true">✕</span></Link>
-        <div className="quiz-bar" role="progressbar" aria-label="Progresso da sessão" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneCount}>
+        <div className={`quiz-bar ${combo >= 3 ? 'is-quente' : ''}`} role="progressbar" aria-label="Progresso da sessão" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneCount}>
           <span style={{ width: `${(doneCount / Math.max(1, total)) * 100}%` }} />
         </div>
         {timeLimitSec ? (
@@ -171,7 +180,7 @@ export function QuizSession({ session, timeLimitSec, exitTo = '/jogar', nextLabe
 
       <article className="quiz-card card" aria-labelledby="quiz-q">
         <p className="eyebrow">{current.assunto} · {fonteLabel(current.fonte)}</p>
-        <h2 id="quiz-q" className="quiz-question">{current.enunciado}</h2>
+        <Enunciado id="quiz-q" texto={current.enunciado} />
         <div className="demo-options" role="radiogroup" aria-label="Alternativas">
           {current.alternativas.map((alt, i) => (
             <button
@@ -190,7 +199,7 @@ export function QuizSession({ session, timeLimitSec, exitTo = '/jogar', nextLabe
         {result ? (
           <div className="quiz-feedback" role="status">
             <strong>{result.correct ? `Acertou!${result.xpGanho ? ` +${result.xpGanho} XP` : ''}` : `Resposta certa: ${String.fromCharCode(65 + result.correta)}`}</strong>
-            {result.correct && combo >= 3 && <span className="combo-badge">{combo} acertos seguidos!</span>}
+            {result.correct && combo >= 3 && <span key={combo} className={`combo-badge ${combo >= 5 ? 'is-forte' : ''}`}>{combo} acertos seguidos!</span>}
             <p>{result.explicacao}</p>
             {result.acerto !== null && <p className="quiz-rate">{result.acerto}% dos alunos acertam esta questão</p>}
             {!result.correct && retries && <p className="quiz-hint"><Icon name="rotate" size={16} /> Esta questão volta no fim para você acertar.</p>}
