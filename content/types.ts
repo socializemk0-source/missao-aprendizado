@@ -8,14 +8,18 @@
 
 export type Banca = 'Cebraspe' | 'FGV' | 'FCC' | 'Vunesp' | 'Cesgranrio';
 
-export type DisciplinaId = 'portugues' | 'rlm' | 'informatica' | 'constitucional' | 'administrativo';
+// Id de uma matéria de content/disciplinas.ts (texto: a lista cresce com o
+// banco de questões; quem confere se o id existe é isDisciplina()).
+export type DisciplinaId = string;
 
 // 1 fácil · 2 média · 3 difícil. É a estimativa de quem escreveu/importou;
 // com respostas suficientes, vale o % de acerto real (server/questions.ts).
 export type Dificuldade = 1 | 2 | 3;
 
 export type Fonte =
-  | { tipo: 'oficial'; banca: Banca; orgao: string; cargo: string; ano: number }
+  // prova + item: de onde veio, para conferir com o gabarito definitivo
+  // (content/banco/provas-oficiais.json). As da trilha não têm.
+  | { tipo: 'oficial'; banca: Banca; orgao: string; cargo: string; ano: number; prova?: string; item?: number }
   | { tipo: 'autoral'; estilo?: Banca };
 
 export interface Questao {
@@ -48,4 +52,5 @@ export interface Capitulo {
 export interface Disciplina {
   id: DisciplinaId;
   nome: string;
+  grupo: 'basicas' | 'direito' | 'gestao' | 'especificas';
 }

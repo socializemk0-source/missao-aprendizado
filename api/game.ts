@@ -2,13 +2,15 @@
 // Vercel permite poucas funções por projeto).
 //   GET  progresso | trilha | fase&id= | revisar | pratica&disciplina= | desafio
 //        missoes | conquistas | disciplinas | ranking
-//        simulados | simulado&id= | jogos | plano
+//        simulados | simulado&id= | jogos | plano | casa
 //   POST responder { questionId, choice, mode } | resgatar { missionId }
+//        abrir-bau {}
 //        simulado-iniciar { nivel, disciplinas, banca, quantidade, cronometro }
 //        simulado-entregar { id, respostas: { [questionId]: alternativa } }
 //        jogo-iniciar { tipo, disciplina? } | jogo-jogada { id, ...jogada }
 //        jogo-terminar { id }
 //        plano-salvar { prova, banca, dataProva, minutosDia, nivel, disciplinas }
+//        casa-colocar { item, lugar | null } · casa-visual { visual }
 //
 // As ações, os parâmetros (zod), o limite e quem exige Idempotency-Key estão
 // em server/actions.ts. Todo POST exige o header Idempotency-Key (uuid):
@@ -22,7 +24,7 @@
 import { authenticate, type VerifyToken } from '../server/auth.js';
 import { actionSpec, BUCKETS, isAction, parseParams, type ParsedAction } from '../server/actions.js';
 import {
-  GameError, answer, claimMission, getAchievements, getChallengeSession, getMissions, getPhaseSession,
+  GameError, abrirBau, answer, claimMission, getBau, getChallengeSession, getMissions, getPhaseSession,
   getPracticeSession, getProgress, getRanking, getReviewSession, getSubjects, getTrail, studyDay, type GameStore,
 } from '../server/game.js';
 import { postgresGame } from '../server/game-pg.js';
@@ -30,6 +32,8 @@ import { header, jsonBody, methodNotAllowed, type ApiRequest, type ApiResponse }
 import { hashPedido, memoryIdempotency, postgresIdempotency, type IdempotencyStore } from '../server/idempotencia.js';
 import { clientIp, limitar, limitarIp, postgresLimiter, type RateLimiter } from '../server/limite.js';
 import { responderCaptcha, verifyTurnstile, type VerifyTurnstile } from '../server/turnstile.js';
+import { colocarNaCasa, getCasa, trocarVisual } from '../server/casa.js';
+import { getAchievements } from '../server/conquistas.js';
 import { getDominio, getPlano, parsePerfilEstudo, saveStudyProfile } from '../server/estudo.js';
 import { getJogos, jogar, startJogo, terminarJogo } from '../server/minigames.js';
 import { deliverSimulado, getSimulado, getSimuladoOptions, parseSimuladoInput, startSimulado } from '../server/simulado.js';
@@ -58,7 +62,7 @@ async function executar(store: GameStore, userId: string, p: ParsedAction, now: 
     case 'revisar': return getReviewSession(store, userId, undefined, now);
     case 'pratica': return getPracticeSession(store, userId, p.params.disciplina);
     case 'desafio': return getChallengeSession(store, userId);
-    case 'missoes': return { missoes: await getMissions(store, userId, now) };
+    case 'missoes': return { missoes: await getMissions(store, userId, now), bau: await getBau(store, userId, now) };
     case 'conquistas': return { conquistas: await getAchievements(store, userId, now) };
     case 'disciplinas': return { disciplinas: await getSubjects(store, userId), assuntos: await getDominio(store, userId, now) };
     case 'ranking': return getRanking(store, userId, undefined, now);
@@ -66,8 +70,12 @@ async function executar(store: GameStore, userId: string, p: ParsedAction, now: 
     case 'simulado': return getSimulado(store, userId, p.params.id, now);
     case 'jogos': return getJogos(store, userId, now);
     case 'plano': return getPlano(store, userId, now);
+    case 'casa': return getCasa(store, userId, now);
+    case 'casa-colocar': return colocarNaCasa(store, userId, p.params.item, p.params.lugar, now);
+    case 'casa-visual': return trocarVisual(store, userId, p.params.visual, now);
     case 'responder': return answer(store, userId, p.params, now);
     case 'resgatar': return claimMission(store, userId, p.params.missionId, now);
+    case 'abrir-bau': return abrirBau(store, userId, now);
     case 'simulado-iniciar': {
       const input = parseSimuladoInput(p.params);
       if (!input) throw new GameError('ACAO_INVALIDA', 400, 'Escolha nível, matérias e quantidade.');
