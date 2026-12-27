@@ -45,8 +45,8 @@ function load() {
     location: { origin: ORIGIN, href: `${ORIGIN}/sw.js` },
     addEventListener: (type: string, fn: Handler) => { (handlers[type] ??= []).push(fn); },
     skipWaiting: vi.fn(async () => {}),
-    clients: { claim: vi.fn(async () => {}) },
-    registration: { navigationPreload: { enable: vi.fn(async () => {}) } },
+    clients: { claim: vi.fn(async () => {}), matchAll: vi.fn(async () => [] as unknown[]), openWindow: vi.fn(async () => {}) },
+    registration: { navigationPreload: { enable: vi.fn(async () => {}) }, showNotification: vi.fn(async () => {}) },
   };
   const cacheStorage = {
     open: async (name: string) => { if (!caches.has(name)) caches.set(name, new FakeCache()); return caches.get(name)!; },
@@ -199,5 +199,33 @@ describe('service worker', () => {
     expect(skip).not.toHaveBeenCalled();
     await fire('message', { data: { type: 'SKIP_WAITING' } });
     expect(skip).toHaveBeenCalledTimes(1);
+  });
+
+  it('lembrete: mostra o texto do servidor; conteúdo estranho vira o texto padrão', async () => {
+    const mostrar = (env.self.registration as { showNotification: Mock }).showNotification;
+    await fire('push', { data: { json: () => ({ titulo: '6 dias seguidos', corpo: 'Bora?', url: '/revisar' }) } });
+    expect(mostrar).toHaveBeenLastCalledWith('6 dias seguidos', expect.objectContaining({ body: 'Bora?', tag: 'lembrete', data: { url: '/revisar' } }));
+    await fire('push', { data: { json: () => { throw new Error('lixo'); } } });
+    expect(mostrar).toHaveBeenLastCalledWith('Aprova Tico', expect.objectContaining({ body: 'Bora de uma questão só?' }));
+  });
+
+  it('tocar no lembrete abre a tela dele, reaproveita a janela aberta e nunca sai do app', async () => {
+    const clients = env.self.clients as { matchAll: Mock; openWindow: Mock };
+    const tocar = (url: string | null) => fire('notificationclick', { notification: { close: vi.fn(), data: { url } } });
+    await tocar('/revisar');
+    expect(clients.openWindow).toHaveBeenLastCalledWith('/revisar');
+    for (const fora of ['https://golpe.com', '//golpe.com', null]) {
+      await tocar(fora);
+      expect(clients.openWindow).toHaveBeenLastCalledWith('/hoje');
+    }
+    clients.openWindow.mockClear();
+    const janela = { focus: vi.fn(async () => {}), navigate: vi.fn(async () => {}) };
+    clients.matchAll.mockResolvedValue([janela]);
+    await tocar('/hoje');
+    expect(janela.navigate).toHaveBeenCalledWith('/hoje');
+    await tocar(null); // confirmação: só traz a janela, sem tirar o aluno de onde está
+    expect(janela.focus).toHaveBeenCalledTimes(2);
+    expect(janela.navigate).toHaveBeenCalledTimes(1);
+    expect(clients.openWindow).not.toHaveBeenCalled();
   });
 });

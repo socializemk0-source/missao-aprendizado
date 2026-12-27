@@ -1,7 +1,8 @@
+import { getAchievements } from '../../server/conquistas.js';
 import { describe, expect, it } from 'vitest';
 import { FASES, fase, questao } from '../../content/trilha.js';
 import {
-  GameError, answer, claimMission, getAchievements, getChallengeSession, getMissions, getPhaseSession,
+  GameError, answer, claimMission, getChallengeSession, getMissions, getPhaseSession,
   getPracticeSession, getProgress, getRanking, getReviewSession, getSubjects, getTrail, regenHearts, studyDay,
 } from '../../server/game.js';
 import { memoryGameStore } from '../../server/game-memory.js';

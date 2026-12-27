@@ -302,3 +302,6 @@ export const AFIRMACOES: Afirmacao[] = [
       'Errado. A Constituição proíbe a promoção pessoal na publicidade oficial (art. 37, § 1º).'],
   ]),
 ];
+
+// Matérias que têm conteúdo nos jogos (termos e afirmações).
+export const DISCIPLINAS_JOGOS: DisciplinaId[] = [...new Set([...GLOSSARIO.map((t) => t.disciplina), ...AFIRMACOES.map((a) => a.disciplina)])];

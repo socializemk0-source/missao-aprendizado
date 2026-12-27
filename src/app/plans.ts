@@ -17,6 +17,7 @@ export const PRO_OPTIONS: PlanOption[] = [
 export const FREE_FEATURES = [
   '5 vidas, que recarregam (1 a cada 30 minutos)',
   'Os 5 primeiros capítulos da trilha',
+  '1 simulado por dia',
   '1 correção de redação com IA a cada 7 dias',
   'Revisão de erros, prática, desafios, missões e ranking',
 ];
@@ -24,6 +25,7 @@ export const FREE_FEATURES = [
 export const PRO_FEATURES = [
   'Vidas ilimitadas: erre sem medo e aprenda',
   'Todos os capítulos da trilha liberados',
+  'Simulados ilimitados',
   'Correções de redação com IA ilimitadas',
   'Tudo o que o plano grátis tem',
 ];

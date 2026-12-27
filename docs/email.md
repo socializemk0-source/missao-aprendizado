@@ -10,11 +10,12 @@ errados; mostra em que etapa do DMARC estamos.
 | Fonte | O que envia | Como se autentica | Conferir |
 |---|---|---|---|
 | **Resend** (SMTP do Supabase Auth) | Confirmação de cadastro e troca de senha | DKIM `resend._domainkey.aprovatico.com.br` (alinhado ao domínio) e SPF/MX no subdomínio `send.aprovatico.com.br` (o Return-Path do Resend) | Resend → *Domains* → `aprovatico.com.br` **Verified**; Supabase → *Authentication → Emails → SMTP Settings*: host `smtp.resend.com`, remetente `@aprovatico.com.br` |
+| **Resend** (API, direto do app) | Lembrete de estudo, só para quem ligou (`lembrete@`, respostas para `contato@`). Até 40 por dia, para não gastar a cota do cadastro (`docs/lembretes.md`) | O mesmo DKIM e SPF da linha de cima | `RESEND_API_KEY` na Vercel, só em Production |
 | **ImprovMX** | Só **recebe** e repassa `contato@` (e `report@`, abaixo) | MX do domínio | Só envia se as respostas do `contato@` saírem pelo SMTP do ImprovMX (plano pago): aí precisa do DKIM dele (abaixo) |
 | Sua caixa pessoal ("Enviar como" `contato@`) | Respostas a alunos | Depende de por onde sai: SMTP do ImprovMX (DKIM do ImprovMX) ou do Gmail (aí o SPF precisa de `include:_spf.google.com` e o Gmail não assina como `aprovatico.com.br`) | Responda um e-mail de teste e veja o cabeçalho `Authentication-Results`: `dkim=pass header.d=aprovatico.com.br` |
 | Mercado Pago | Comprovantes de pagamento | Domínio **do Mercado Pago**, não o nosso | — |
 
-O app (Vercel) não envia e-mail próprio. Antes de ligar qualquer ferramenta
+O único e-mail que o app (Vercel) manda por conta própria é o lembrete de estudo. Antes de ligar qualquer ferramenta
 nova (newsletter, CRM, e-mail de cobrança), ela entra nesta tabela, com DKIM
 no nosso domínio, **antes** do primeiro envio — com DMARC em `reject`, e-mail
 sem DKIM alinhado vai para o lixo.
@@ -73,8 +74,7 @@ traz conteúdo de e-mail, e quase ninguém envia).
 
 - **S/MIME**: não recomendo. É certificado por caixa de e-mail, quase nenhum
   aluno confere a assinatura, e o DKIM já garante que o e-mail saiu de nós e
-  não foi alterado. O app não tem envio transacional próprio (só o Resend, via
-  Supabase).
+  não foi alterado. Tudo o que enviamos sai pelo Resend.
 - **BIMI** (logo do Tico ao lado do e-mail no Gmail/Apple Mail): só depois da
   etapa 3 (`p=reject`, ou `quarantine` em 100%). Precisa do logo em SVG Tiny
   PS e, no Gmail, de um certificado **VMC** (pago, exige marca registrada no

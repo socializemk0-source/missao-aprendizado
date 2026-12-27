@@ -9,7 +9,7 @@ import type { JogoTipo, Mode, Nivel, Plan } from '../shared/game.js';
 import { db } from './db.js';
 import { PERCENTILE_MIN, StatsConflict, type GameStore, type RoundRow, type SimuladoRow, type SimuladoStored, type UserTx } from './game.js';
 import { postgresQuestions } from './questions-pg.js';
-import { answers, gameRounds, missionClaims, phaseCompletions, profiles, questionState, questionStats, simulados, studyPlans, userStats } from './schema.js';
+import { answers, casaTico, gameRounds, missionClaims, phaseCompletions, profiles, questionState, questionStats, simulados, studyPlans, userStats } from './schema.js';
 
 type Tx = Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0];
 
@@ -73,13 +73,25 @@ function userTx(tx: Tx, userId: string): UserTx {
     async studyProfile() {
       const [row] = await tx.select().from(studyPlans).where(eq(studyPlans.userId, userId)).limit(1);
       return row ? {
+        carreira: (row.carreira as PerfilEstudo['carreira']) ?? null,
         prova: row.prova, banca: row.banca as PerfilEstudo['banca'], dataProva: row.dataProva, minutosDia: row.minutosDia,
         nivel: row.nivel as PerfilEstudo['nivel'], disciplinas: row.disciplinas as DisciplinaId[],
       } : null;
     },
     async saveStudyProfile(p) {
-      const values = { prova: p.prova, banca: p.banca, dataProva: p.dataProva, minutosDia: p.minutosDia, nivel: p.nivel, disciplinas: p.disciplinas, updatedAt: new Date() };
+      const values = { carreira: p.carreira, prova: p.prova, banca: p.banca, dataProva: p.dataProva, minutosDia: p.minutosDia, nivel: p.nivel, disciplinas: p.disciplinas, updatedAt: new Date() };
       await tx.insert(studyPlans).values({ userId, ...values }).onConflictDoUpdate({ target: studyPlans.userId, set: values });
+    },
+    async studyDays() {
+      const [row] = await tx.select({ n: sql<number>`count(distinct ${answers.day})::int` }).from(answers).where(eq(answers.userId, userId));
+      return row?.n ?? 0;
+    },
+    async casa() {
+      const [row] = await tx.select({ itens: casaTico.itens }).from(casaTico).where(eq(casaTico.userId, userId)).limit(1);
+      return row ? (row.itens as Record<string, string>) : null;
+    },
+    async saveCasa(itens) {
+      await tx.insert(casaTico).values({ userId, itens }).onConflictDoUpdate({ target: casaTico.userId, set: { itens, updatedAt: new Date() } });
     },
     async completedPhases() {
       const rows = await tx.select({ phaseId: phaseCompletions.phaseId, day: phaseCompletions.day }).from(phaseCompletions).where(eq(phaseCompletions.userId, userId));
@@ -115,6 +127,11 @@ function userTx(tx: Tx, userId: string): UserTx {
     async simuladosOnDay(day) {
       const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(simulados).where(and(eq(simulados.userId, userId), eq(simulados.day, day)));
       return row?.n ?? 0;
+    },
+    async simuladosEntregues() {
+      const [row] = await tx.select({ n: sql<number>`count(*)::int`, max: sql<number | null>`max(${simulados.pct})` })
+        .from(simulados).where(and(eq(simulados.userId, userId), isNotNull(simulados.finishedAt)));
+      return { total: row?.n ?? 0, melhorPct: Number(row?.max ?? 0) };
     },
     async createSimulado(r) {
       const [row] = await tx.insert(simulados).values({

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync, readdirSync } from 'node:fs';
 import userEvent from '@testing-library/user-event';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +16,7 @@ describe('página inicial', () => {
   it('deslogado: chamada principal leva ao cadastro; tem todas as seções', () => {
     renderAt('/', { status: 'signedOut' });
     expect(screen.getAllByRole('link', { name: 'Começar grátis' })[0]).toHaveAttribute('href', '/cadastro');
-    for (const name of ['Responda, confira, entenda.', 'Como funciona', 'Tudo o que você precisa num lugar só', 'Comece grátis. Vire PRO quando quiser.', 'Dúvidas frequentes']) {
+    for (const name of ['O desafio de hoje: 4 questões, 5 minutos.', 'Como funciona', 'Tudo o que você precisa num lugar só', 'Comece grátis. Vire PRO quando quiser.', 'Dúvidas frequentes']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
   });
@@ -40,9 +41,41 @@ describe('página inicial', () => {
     expect(screen.queryByRole('link', { name: 'Entrar' })).toBeNull();
   });
 
-  it('questão de demonstração: só confere depois de escolher; mostra acerto e explicação', async () => {
+  it('link com #desafio (o que o aluno compartilha) abre já no desafio; sem âncora, fica no topo', () => {
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) { rolar(this.id); };
     renderAt('/', { status: 'signedOut' });
-    const check = screen.getByRole('button', { name: 'Conferir resposta' });
+    expect(rolar).not.toHaveBeenCalled();
+    cleanup();
+    renderAt('/?utm_source=desafio&utm_medium=compartilhar#desafio', { status: 'signedOut' });
+    expect(rolar).toHaveBeenCalledWith('desafio');
+  });
+
+  it('conta que já há questões de provas oficiais, com um número que o banco confirma', () => {
+    renderAt('/', { status: 'signedOut' });
+    expect(screen.queryByText(/Hoje são questões autorais/)).toBeNull();
+    expect(screen.getAllByText(/Mais de 1\.200 questões de provas oficiais/).length).toBeGreaterThan(0);
+    const pasta = 'content/banco';
+    const oficiais = readdirSync(pasta).filter((f) => f.endsWith('.json')).flatMap((f) => {
+      const j = JSON.parse(readFileSync(`${pasta}/${f}`, 'utf8')) as unknown;
+      return (Array.isArray(j) ? j : (j as { questoes?: unknown[] }).questoes ?? []) as { fonte?: { tipo?: string } }[];
+    }).filter((q) => q.fonte?.tipo === 'oficial');
+    expect(oficiais.length).toBeGreaterThanOrEqual(1200);
+  });
+
+  it('planos dizem o limite de simulados do grátis e do PRO', () => {
+    renderAt('/', { status: 'signedOut' });
+    expect(screen.getByText('1 simulado por dia')).toBeInTheDocument();
+    expect(screen.getByText('Simulados ilimitados')).toBeInTheDocument();
+  });
+
+  // Sem o /api/desafio (servidor fora do ar), a questão de demonstração aparece no lugar.
+  const semDesafio = () => vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })));
+
+  it('questão de demonstração: só confere depois de escolher; mostra acerto e explicação', async () => {
+    semDesafio();
+    renderAt('/', { status: 'signedOut' });
+    const check = await screen.findByRole('button', { name: 'Conferir resposta' });
     expect(check).toBeDisabled();
     await userEvent.click(screen.getByRole('radio', { name: /75%/ }));
     await userEvent.click(check);
@@ -53,8 +86,9 @@ describe('página inicial', () => {
   });
 
   it('questão de demonstração: erro mostra a resposta certa', async () => {
+    semDesafio();
     renderAt('/', { status: 'signedOut' });
-    await userEvent.click(screen.getByRole('radio', { name: /80%/ }));
+    await userEvent.click(await screen.findByRole('radio', { name: /80%/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Conferir resposta' }));
     expect(screen.getByRole('status')).toHaveTextContent('A resposta é 75%');
   });
@@ -85,7 +119,7 @@ describe('captura de e-mail', () => {
     await fill();
     await userEvent.click(screen.getByRole('button', { name: 'Quero receber' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Marque a autorização');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.filter((c) => c[0] === '/api/leads')).toHaveLength(0);
   });
 
   it('com autorização, envia e mostra a confirmação', async () => {
@@ -96,7 +130,7 @@ describe('captura de e-mail', () => {
     await userEvent.click(screen.getByLabelText(/Aceito receber e-mails/));
     await userEvent.click(screen.getByRole('button', { name: 'Quero receber' }));
     expect(await screen.findByText('Pronto! Você está na lista.')).toBeInTheDocument();
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls.find((c) => (c as unknown[])[0] === '/api/leads') as unknown as [string, RequestInit];
     expect(url).toBe('/api/leads');
     expect(JSON.parse(String(init.body))).toMatchObject({ email: 'maria@teste.dev', name: 'Maria', consent: true, website: '' });
   });
@@ -122,7 +156,7 @@ describe('captura de e-mail', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Quero receber' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Quero receber' }));
     expect(await screen.findByText('Pronto! Você está na lista.')).toBeInTheDocument();
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [, init] = fetchMock.mock.calls.find((c) => (c as unknown[])[0] === '/api/leads') as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toMatchObject({ email: 'maria@teste.dev', captchaToken: 'tok-lead' });
   });
 

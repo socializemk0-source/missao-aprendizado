@@ -1,5 +1,5 @@
-// Tico, a capivara mascote — imagem fixa e leve (WebP, ~40 KB). Animação fica
-// para um artista depois que o produto for validado.
+// Tico, a capivara mascote: imagem fixa e leve (WebP, ~40 KB). O Tico animado
+// mora em src/casa/TicoVivo.tsx.
 
 export type TicoPose = 'neutro' | 'acenando' | 'comemorando' | 'apontando' | 'joinha' | 'estrela';
 

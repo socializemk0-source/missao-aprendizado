@@ -3,6 +3,7 @@
 // servidor responde: o que estudar hoje, como está, onde erra e quanto
 // falta. Tudo é recalculado a cada pedido — o plano acompanha o desempenho.
 
+import { isCarreira } from '../content/carreiras.js';
 import { DISCIPLINAS, FASES, QUESTOES, faseDaQuestao, nomeDisciplina } from '../content/trilha.js';
 import type { DisciplinaId, Questao } from '../content/types.js';
 import {
@@ -21,6 +22,8 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/;
 // Confere o que veio da tela. Devolve o perfil ou o texto do erro.
 export function parsePerfilEstudo(body: Record<string, unknown> | null, today: string): PerfilEstudo | string {
   if (!body) return 'Envio inválido.';
+  const carreira = body.carreira === null || body.carreira === undefined || body.carreira === '' ? null : body.carreira;
+  if (carreira !== null && !isCarreira(carreira)) return 'Carreira inválida.';
   const prova = typeof body.prova === 'string' ? body.prova.trim().replace(/\s+/g, ' ') : '';
   if (prova.length < 2 || prova.length > 80) return 'Conte qual concurso você vai prestar (até 80 letras).';
   const banca = body.banca === null || body.banca === undefined || body.banca === '' ? null : body.banca;
@@ -42,7 +45,7 @@ export function parsePerfilEstudo(body: Record<string, unknown> | null, today: s
   const lista = Array.isArray(body.disciplinas) ? body.disciplinas : [];
   const disciplinas = DISCIPLINAS.map((d) => d.id).filter((id) => lista.includes(id));
   if (disciplinas.length === 0 || lista.length !== disciplinas.length) return 'Escolha pelo menos uma matéria da sua prova.';
-  return { prova, banca: banca as BancaAlvo | null, dataProva, minutosDia, nivel: nivel as NivelAluno, disciplinas };
+  return { carreira, prova, banca: banca as BancaAlvo | null, dataProva, minutosDia, nivel: nivel as NivelAluno, disciplinas };
 }
 
 export async function saveStudyProfile(store: GameStore, userId: string, perfil: PerfilEstudo): Promise<void> {
@@ -207,8 +210,10 @@ export async function getPlano(store: GameStore, userId: string, now = new Date(
     const deHoje = respostas.filter((r) => r.day === today);
     const meta = metaDiaria(perfil);
     const doAluno = new Set(perfil.disciplinas);
-    // Matérias com questões já abertas na trilha (dá para praticar).
-    const abertas = new Set(FASES.filter((f) => isOpen(statuses.get(f.id))).map((f) => f.capitulo.disciplina));
+    // Matérias que dá para praticar: fase aberta na trilha ou questão do banco liberada.
+    const catalogo = await store.questions.catalog();
+    const noBanco = new Set(catalogo.filter((c) => !faseDaQuestao(c.id) && (plan === 'pro' || !c.pro)).map((c) => c.disciplina));
+    const abertas = new Set([...FASES.filter((f) => isOpen(statuses.get(f.id))).map((f) => f.capitulo.disciplina), ...noBanco]);
     const semana = montarSemana(perfil, dom, today, abertas);
 
     // ---- Tarefas de hoje
@@ -249,7 +254,8 @@ export async function getPlano(store: GameStore, userId: string, now = new Date(
       tarefas.push({
         id: 'praticar', tipo: 'praticar', titulo: `Pratique ${nomeDisciplina(foco)}`,
         detalhe: fraco ? `Seu ponto mais fraco: ${fraco.assunto}`
-          : semana[0]!.disciplinas.some((d) => d.id === foco) ? 'Matéria de foco do seu plano hoje' : 'Questões das fases que você já abriu',
+          : semana[0]!.disciplinas.some((d) => d.id === foco) ? 'Matéria de foco do seu plano hoje'
+            : noBanco.has(foco) ? 'Questões do banco de provas' : 'Questões das fases que você já abriu',
         link: `/praticar/${foco}`, meta: metaPratica, atual: Math.min(praticadas, metaPratica), concluida: praticadas >= metaPratica,
       });
     }

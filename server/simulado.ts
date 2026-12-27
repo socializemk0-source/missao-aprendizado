@@ -89,7 +89,7 @@ export async function getSimuladoOptions(store: GameStore, userId: string, now =
     counts.set(key, c);
   }
   return {
-    disciplinas: DISCIPLINAS.map((d) => ({ id: d.id, nome: d.nome })),
+    disciplinas: DISCIPLINAS.filter((d) => items.some((i) => i.disciplina === d.id)).map((d) => ({ id: d.id, nome: d.nome })),
     bancas: [...new Set(items.flatMap((i) => (i.banca ? [i.banca] : [])))].sort(),
     contagem: [...counts.values()],
     limite: { plano: plan, porDia: plan === 'pro' ? null : SIMULADOS_GRATIS_POR_DIA, usadosHoje: usados },

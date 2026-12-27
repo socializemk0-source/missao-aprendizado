@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { AppearanceSettings } from '../components/AppearanceSettings';
 import { Icon } from '../components/Icon';
 import { InstallCard } from '../components/InstallCard';
+import { LembretesCard } from '../components/Lembretes';
 import { api } from '../lib/api';
 
 export const BANCAS = ['Cebraspe', 'FGV', 'FCC', 'Vunesp', 'Cesgranrio', 'Outra'];
@@ -108,6 +109,7 @@ export function Perfil() {
         <button className="btn btn-primary" disabled={saving || !me || !form.displayName.trim()}>{saving ? 'Salvando…' : 'Salvar'}</button>
       </form>
 
+      <LembretesCard />
       <AppearanceSettings />
       <InstallCard />
 

@@ -17,7 +17,7 @@ const right = (id: string) => questao(id)!.correta;
 const wrong = (id: string) => (questao(id)!.correta + 1) % questao(id)!.alternativas.length;
 
 const PERFIL: PerfilEstudo = {
-  prova: 'INSS — Técnico do Seguro Social', banca: 'Cebraspe', dataProva: null,
+  carreira: 'administrativa', prova: 'INSS — Técnico do Seguro Social', banca: 'Cebraspe', dataProva: null,
   minutosDia: 60, nivel: 'intermediario', disciplinas: ['portugues', 'rlm', 'informatica'],
 };
 
@@ -38,13 +38,18 @@ async function clearPhase(store: ReturnType<typeof memoryGameStore>, faseId: str
 }
 
 describe('onboarding: o servidor confere o que a tela manda', () => {
-  const ok = { prova: '  TJ-SP   Escrevente ', banca: 'Vunesp', dataProva: '2027-03-14', minutosDia: 120, nivel: 'iniciante', disciplinas: ['rlm', 'portugues'] };
+  const ok = { carreira: 'tribunais', prova: '  TJ-SP   Escrevente ', banca: 'Vunesp', dataProva: '2027-03-14', minutosDia: 120, nivel: 'iniciante', disciplinas: ['rlm', 'portugues'] };
 
   it('aceita um perfil válido (limpa espaços e põe as matérias na ordem da trilha)', () => {
     expect(parsePerfilEstudo(ok, HOJE)).toEqual({
-      prova: 'TJ-SP Escrevente', banca: 'Vunesp', dataProva: '2027-03-14', minutosDia: 120, nivel: 'iniciante', disciplinas: ['portugues', 'rlm'],
+      carreira: 'tribunais', prova: 'TJ-SP Escrevente', banca: 'Vunesp', dataProva: '2027-03-14', minutosDia: 120, nivel: 'iniciante', disciplinas: ['portugues', 'rlm'],
     });
     expect(parsePerfilEstudo({ ...ok, banca: null, dataProva: '' }, HOJE)).toMatchObject({ banca: null, dataProva: null });
+    // plano antigo, sem carreira: continua valendo
+    expect(parsePerfilEstudo({ ...ok, carreira: undefined }, HOJE)).toMatchObject({ carreira: null });
+    expect(parsePerfilEstudo({ ...ok, carreira: '' }, HOJE)).toMatchObject({ carreira: null });
+    // matérias fora da trilha, mas da lista do app
+    expect(parsePerfilEstudo({ ...ok, disciplinas: ['penal', 'portugues', 'contabilidade'] }, HOJE)).toMatchObject({ disciplinas: ['portugues', 'penal', 'contabilidade'] });
   });
 
   it('recusa campos inválidos com mensagem em português', () => {
@@ -58,6 +63,7 @@ describe('onboarding: o servidor confere o que a tela manda', () => {
       [{ ...ok, nivel: 'mestre' }, /nível/],
       [{ ...ok, disciplinas: [] }, /matéria/],
       [{ ...ok, disciplinas: ['portugues', 'astrologia'] }, /matéria/],
+      [{ ...ok, carreira: 'astronauta' }, /Carreira/],
     ];
     for (const [body, msg] of bad) expect(parsePerfilEstudo(body, HOJE)).toMatch(msg);
     expect(parsePerfilEstudo(null, HOJE)).toMatch(/inválido/);

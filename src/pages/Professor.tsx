@@ -2,14 +2,13 @@
 // explicação. Quem decide se a pessoa pode revisar (e o quê) é o servidor.
 
 import { useCallback, useEffect, useState } from 'react';
+import { nomeDisciplina } from '../../content/disciplinas';
 import type { DisciplinaId } from '../../content/types';
-import { MATERIAS } from '../games/info';
 import { ApiError } from '../lib/api';
 import { professorApi, type AcaoRevisao, type FilaRevisao, type ItemFila } from '../lib/professor';
 
 const LETRAS = 'ABCDEFGHIJ';
 const DIFICULDADE = { 1: 'fácil', 2: 'média', 3: 'difícil' } as const;
-const nomeDisciplina = (id: DisciplinaId) => MATERIAS.find((m) => m.id === id)?.nome ?? id;
 const dataCurta = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 
 function origemTexto(q: ItemFila): string {

@@ -157,6 +157,19 @@ describe('sem internet e versão nova', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('se a versão nova já assumiu (ligar os lembretes faz isso), "Atualizar" só recarrega', async () => {
+    const waiting = { state: 'installed', postMessage: vi.fn(), addEventListener() {} };
+    const reg = { waiting, installing: null, addEventListener: vi.fn(), update: vi.fn(async () => {}) };
+    const serviceWorker = { controller: {}, register: vi.fn(async () => reg), addEventListener() {} };
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { serviceWorker }));
+    const reload = vi.fn();
+    await act(async () => { await registerServiceWorker(reload); });
+    waiting.state = 'activated';
+    applyUpdate();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(waiting.postMessage).not.toHaveBeenCalled();
+  });
+
   it('primeira visita (sem versão rodando): não mostra "Atualizar" nem recarrega', async () => {
     const swListeners: Record<string, () => void> = {};
     const reg = { waiting: null, installing: null, addEventListener: vi.fn(), update: vi.fn(async () => {}) };

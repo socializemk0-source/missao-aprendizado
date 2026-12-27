@@ -3,8 +3,8 @@
 // Tudo autoral. Estes testes impedem termo que não cabe na grade, dica que
 // entrega a resposta, afirmação sem explicação etc.
 import { describe, expect, it } from 'vitest';
-import { AFIRMACOES, GLOSSARIO, letras } from '../../content/jogos.js';
-import { DISCIPLINAS } from '../../content/trilha.js';
+import { AFIRMACOES, DISCIPLINAS_JOGOS, GLOSSARIO, letras } from '../../content/jogos.js';
+import { DISCIPLINAS_TRILHA as DISCIPLINAS } from '../../content/trilha.js';
 
 describe('glossário dos jogos', () => {
   it('termos: uma palavra, 4 a 12 letras, sem repetir na mesma matéria', () => {
@@ -16,6 +16,10 @@ describe('glossário dos jogos', () => {
       const nomes = GLOSSARIO.filter((t) => t.disciplina === d.id).map((t) => letras(t.termo));
       expect(new Set(nomes).size, d.id).toBe(nomes.length);
     }
+  });
+
+  it('os jogos cobrem exatamente as matérias da trilha', () => {
+    expect(new Set(DISCIPLINAS_JOGOS)).toEqual(new Set(DISCIPLINAS.map((d) => d.id)));
   });
 
   it('toda matéria tem pelo menos 14 termos (dá para montar as grades com folga)', () => {

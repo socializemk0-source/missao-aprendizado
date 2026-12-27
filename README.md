@@ -29,6 +29,7 @@ npm run ci             # o mesmo que o GitHub Actions roda
    | `OPENAI_API_KEY` (e opcional `OPENAI_MODEL`) | correção de redação; sem a chave, a tela avisa que está desligada |
    | `MERCADOPAGO_ACCESS_TOKEN` | pagamentos; `TEST-…` abre o ambiente de testes, `APP_USR-…` cobra de verdade |
    | `MERCADOPAGO_WEBHOOK_SECRET` | confere a assinatura das notificações |
+   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` | lembretes de estudo (`docs/lembretes.md`) |
    | `APP_BASE_URL` | endereço público, ex.: `https://aprovatico.com.br` |
 
 4. **Mercado Pago** — em *Suas integrações → sua aplicação → Webhooks*:

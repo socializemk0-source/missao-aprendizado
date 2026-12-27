@@ -1,7 +1,7 @@
 // Conteúdo é código: estes testes impedem que uma questão quebrada chegue
 // ao aluno (id repetido, gabarito fora das alternativas, fase vazia...).
 import { describe, expect, it } from 'vitest';
-import { CAPITULOS_GRATIS, DISCIPLINAS, FASES, QUESTOES, TRILHA, fase, faseDaQuestao, questao } from '../../content/trilha.js';
+import { CAPITULOS_GRATIS, DISCIPLINAS, DISCIPLINAS_TRILHA, FASES, QUESTOES, TRILHA, fase, faseDaQuestao, questao } from '../../content/trilha.js';
 
 describe('conteúdo da trilha', () => {
   it('ids de questões, fases e capítulos são únicos', () => {
@@ -33,8 +33,8 @@ describe('conteúdo da trilha', () => {
     }
   });
 
-  it('dá para montar simulado fácil, médio e difícil: cada nível tem questões em toda disciplina', () => {
-    for (const d of DISCIPLINAS) {
+  it('dá para montar simulado fácil, médio e difícil: cada nível tem questões em toda disciplina da trilha', () => {
+    for (const d of DISCIPLINAS_TRILHA) {
       for (const nivel of [1, 2, 3]) {
         expect(QUESTOES.filter((q) => q.disciplina === d.id && q.dificuldade === nivel).length, `${d.id} nível ${nivel}`).toBeGreaterThan(0);
       }
@@ -47,9 +47,11 @@ describe('conteúdo da trilha', () => {
     }
   });
 
-  it('a disciplina do capítulo bate com a das questões; toda disciplina aparece', () => {
+  it('a disciplina do capítulo bate com a das questões e existe na lista de matérias', () => {
     for (const f of FASES) for (const id of f.questoes) expect(questao(id)!.disciplina, id).toBe(f.capitulo.disciplina);
-    expect(new Set(TRILHA.map((c) => c.disciplina))).toEqual(new Set(DISCIPLINAS.map((d) => d.id)));
+    const todas = new Set(DISCIPLINAS.map((d) => d.id));
+    for (const c of TRILHA) expect(todas.has(c.disciplina), c.id).toBe(true);
+    expect(DISCIPLINAS_TRILHA.map((d) => d.id)).toEqual(['portugues', 'rlm', 'informatica', 'constitucional', 'administrativo']);
   });
 
   it('ordem e consultas', () => {
