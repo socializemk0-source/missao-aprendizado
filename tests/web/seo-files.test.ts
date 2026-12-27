@@ -46,6 +46,6 @@ describe('buscadores', () => {
   it('sitemap.xml lista só as páginas públicas', () => {
     expect(existsSync('public/sitemap.xml')).toBe(true);
     const urls = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(urls).toEqual([`${SITE}/`, `${SITE}/cadastro`, `${SITE}/entrar`, `${SITE}/termos`, `${SITE}/privacidade`]);
+    expect(urls).toEqual([`${SITE}/`, `${SITE}/cadastro`, `${SITE}/entrar`, `${SITE}/duvidas`, `${SITE}/termos`, `${SITE}/privacidade`]);
   });
 });

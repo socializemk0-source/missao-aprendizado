@@ -154,16 +154,8 @@ html[data-theme='dark'] .festa-raios { opacity: .15; }
 @keyframes festa-item { from { opacity: 0; transform: translateY(-60px) scale(.5); } }
 @keyframes festa-gira { to { rotate: 360deg; } }
 
-/* Página inicial */
-.lp-casa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 28px; align-items: center; }
-.lp-casa-palco:not(:has(.quarto)) { aspect-ratio: 1.12; }
-.lp-casa-cores { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
-.lp-casa-cores button { padding: 3px; border-radius: 14px; border: 3px solid transparent; background: #fff; box-shadow: 0 2px 8px rgba(15, 40, 70, .18); cursor: pointer; }
-.lp-casa-cores button[aria-pressed='true'] { border-color: var(--primary); }
-.lp-casa-cores img { display: block; width: 54px; height: 40px; object-fit: cover; border-radius: 8px; }
-
 @media (max-width: 1080px) {
-  .casa-tela, .lp-casa { grid-template-columns: minmax(0, 1fr); }
+  .casa-tela { grid-template-columns: minmax(0, 1fr); }
   .casa-esquerda { z-index: 5; top: 64px; background: var(--bg); padding-bottom: 6px; }
 }
 @media (max-width: 760px) {

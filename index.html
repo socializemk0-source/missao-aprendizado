@@ -33,16 +33,18 @@
         document.documentElement.dataset.theme = p.theme === 'dark'
           || (p.theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
       } catch (e) {}
-      // Página inicial no celular: pede já a imagem principal (o maior elemento
-      // da tela), sem esperar o JavaScript do app montar a página.
+      // Página inicial: pede já a imagem principal (o maior elemento da tela),
+      // sem esperar o JavaScript do app montar a página. No celular, a versão leve.
       if (location.pathname === '/') {
-        var l = document.createElement('link');
-        l.rel = 'preload';
-        l.as = 'image';
-        l.href = '/landing/hero-mobile.webp';
-        l.media = '(max-width: 640px)';
-        l.setAttribute('fetchpriority', 'high');
-        document.head.appendChild(l);
+        [['/landing/ilha-celular.webp', '(max-width: 640px)'], ['/landing/ilha.webp', '(min-width: 640.02px)']].forEach(function (i) {
+          var l = document.createElement('link');
+          l.rel = 'preload';
+          l.as = 'image';
+          l.href = i[0];
+          l.media = i[1];
+          l.setAttribute('fetchpriority', 'high');
+          document.head.appendChild(l);
+        });
       }
     </script>
     <title>Aprova Tico — Estude para concursos em forma de aventura</title>
