@@ -32,6 +32,7 @@ export const verifySupabaseToken: VerifyToken = async (token) => {
     id: data.user.id,
     email: data.user.email ?? null,
     name: typeof name === 'string' && name.trim() ? name.trim() : null,
+    criadoEm: data.user.created_at ?? null,
   };
   return identity;
 };

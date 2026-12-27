@@ -27,6 +27,19 @@ export const leads = v2.table('leads', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// De onde o aluno veio quando criou a conta (migração 0061).
+export const origemCadastro = v2.table('origem_cadastro', {
+  userId: text('user_id').primaryKey(),
+  utmSource: text('utm_source'),
+  utmMedium: text('utm_medium'),
+  utmCampaign: text('utm_campaign'),
+  utmContent: text('utm_content'),
+  utmTerm: text('utm_term'),
+  clique: text('clique'), // 'meta' | 'google' | 'tiktok'
+  primeiraVisitaEm: timestamp('primeira_visita_em', { withTimezone: true }),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ---- Jogo (migração 0003) ----
 
 export const userStats = v2.table('user_stats', {

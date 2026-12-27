@@ -1,6 +1,8 @@
 // /api/me — o aluno logado e o perfil dele no V2.
 //   GET    → perfil (criado no primeiro acesso)
 //   PATCH  → atualiza campos do perfil (só os permitidos, validados)
+//   POST   { origem } → de onde veio a conta que acabou de nascer pelo Google
+//            (a do e-mail é gravada em /api/auth)
 //   DELETE { confirmar: "EXCLUIR" } → exclui a conta: dados do app e login
 
 import { authenticate, type VerifyToken } from '../server/auth.js';
@@ -11,6 +13,8 @@ import { verifySupabaseToken } from '../server/supabase.js';
 import { errorText, log } from '../server/log.js';
 import { LIMITES, limitarAluno, limitarIp, postgresLimiter, type RateLimiter } from '../server/limite.js';
 import { postgresConta, supabaseRemoverLogin, type ContaStore, type RemoverLogin } from '../server/conta.js';
+import { postgresOrigens, type OrigemStore } from '../server/origem.js';
+import { limparOrigemCadastro } from '../shared/origem.js';
 import { comSeguranca } from '../server/seguranca.js';
 
 // Campo editável → tamanho máximo. Obrigatórios não aceitam vazio/null.
@@ -46,20 +50,46 @@ export function parseProfileUpdate(body: Record<string, unknown> | null): Profil
   return update;
 }
 
+// Entrar numa conta antiga depois de clicar num anúncio não é cadastro.
+const CONTA_NOVA_MS = 3_600_000;
+
 export function createMeHandler(deps: {
   verifyToken: VerifyToken;
   profiles: ProfileStore;
   limiter?: RateLimiter | null;
   conta?: ContaStore;
   removerLogin?: RemoverLogin | null; // null = sem chave de administrador
+  origens?: OrigemStore;
+  now?: () => Date;
 }) {
+  const { now = () => new Date() } = deps;
   return async function meHandler(req: ApiRequest, res: ApiResponse): Promise<void> {
-    if (req.method !== 'GET' && req.method !== 'PATCH' && req.method !== 'DELETE') return methodNotAllowed(res, ['GET', 'PATCH', 'DELETE']);
+    if (req.method !== 'GET' && req.method !== 'POST' && req.method !== 'PATCH' && req.method !== 'DELETE') return methodNotAllowed(res, ['GET', 'POST', 'PATCH', 'DELETE']);
     if (!(await limitarIp(deps.limiter, req, res))) return;
 
     const user = await authenticate(req, res, deps.verifyToken);
     if (!user) return;
     if (!(await limitarAluno(deps.limiter, res, 'perfil', user.id, LIMITES.perfilPorMinuto))) return;
+
+    if (req.method === 'POST') {
+      res.setHeader('Cache-Control', 'no-store');
+      const agora = now();
+      const origem = limparOrigemCadastro(jsonBody(req)?.origem, agora);
+      if (!origem) {
+        res.status(400).json({ error: 'Envio inválido.', code: 'invalid_params' });
+        return;
+      }
+      try {
+        const nova = agora.getTime() - Date.parse(user.criadoEm ?? '') < CONTA_NOVA_MS;
+        if (nova) await deps.origens?.registrar(user.id, origem);
+      } catch (err) {
+        log.erro('[me] origem do cadastro não gravada:', errorText(err));
+        res.status(500).json({ error: 'Não foi possível concluir agora.' });
+        return;
+      }
+      res.status(200).json({ ok: true });
+      return;
+    }
 
     if (req.method === 'DELETE') {
       res.setHeader('Cache-Control', 'no-store');
@@ -113,5 +143,5 @@ export function createMeHandler(deps: {
 
 export default comSeguranca(createMeHandler({
   verifyToken: verifySupabaseToken, profiles: postgresProfiles, limiter: postgresLimiter,
-  conta: postgresConta, removerLogin: supabaseRemoverLogin(),
-}), { metodos: ['GET', 'PATCH', 'DELETE'], headers: ['Authorization', 'Content-Type'] });
+  conta: postgresConta, removerLogin: supabaseRemoverLogin(), origens: postgresOrigens,
+}), { metodos: ['GET', 'POST', 'PATCH', 'DELETE'], headers: ['Authorization', 'Content-Type'] });

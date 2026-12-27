@@ -8,17 +8,22 @@ import { track } from './marketing';
 const CONTA_NOVA_MS = 10 * 60_000;
 const chave = (id: string) => `aprova-tico:cadastro-contado:${id}`;
 
-interface UsuarioDaSessao {
+export interface UsuarioDaSessao {
   id: string;
   created_at?: string;
   app_metadata?: { provider?: string };
 }
 
-export function registrarCadastroSocial(user: UsuarioDaSessao, agora = Date.now()): void {
+/** Por onde a conta acabou de nascer ('google'); null se é antiga ou de e-mail. */
+export function contaNovaSocial(user: UsuarioDaSessao, agora: number): string | null {
   const provider = user.app_metadata?.provider;
-  if (!provider || provider === 'email') return;
-  const criado = Date.parse(user.created_at ?? '');
-  if (!(agora - criado < CONTA_NOVA_MS)) return;
+  if (!provider || provider === 'email') return null;
+  return agora - Date.parse(user.created_at ?? '') < CONTA_NOVA_MS ? provider : null;
+}
+
+export function registrarCadastroSocial(user: UsuarioDaSessao, agora = Date.now()): void {
+  const provider = contaNovaSocial(user, agora);
+  if (!provider) return;
   try {
     if (localStorage.getItem(chave(user.id))) return;
   } catch {

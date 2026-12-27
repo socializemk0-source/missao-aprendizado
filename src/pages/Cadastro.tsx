@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { ApiError } from '../lib/api';
 import { pedirAuth } from '../lib/auth-api';
 import { track } from '../lib/marketing';
+import { origemParaCadastro } from '../lib/origem-cadastro';
 import { getSupabase } from '../lib/supabase';
 import { useAoAparecer } from '../lib/usar-visto';
 import { AuthLayout } from './AuthLayout';
@@ -44,7 +45,7 @@ export function Cadastro() {
     try {
       // E-mail já cadastrado volta como erro (409) do /api/auth.
       const r = await pedirAuth('signup', {
-        name: name.trim(), email: email.trim(), password, redirectTo: `${window.location.origin}/entrar`, ...captcha.options,
+        name: name.trim(), email: email.trim(), password, redirectTo: `${window.location.origin}/entrar`, origem: origemParaCadastro(), ...captcha.options,
       });
       track('CompleteRegistration', { status: 'email', content_name: 'cadastro' });
       if (r.confirmar === false) navigate('/entrar', { replace: true }); // conta já confirmada: é só entrar

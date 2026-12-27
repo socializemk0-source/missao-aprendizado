@@ -6,6 +6,7 @@ import type { Session } from '@supabase/supabase-js';
 import { api, type Me, type Profile } from '../lib/api';
 import { registrarCadastroSocial } from '../lib/cadastro-social';
 import { esquecerAparelhoAoSair } from '../lib/lembretes';
+import { enviarOrigemSocial } from '../lib/origem-cadastro';
 import { getSupabase } from '../lib/supabase';
 
 type Status = 'loading' | 'signedOut' | 'signedIn' | 'unavailable';
@@ -68,10 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (userId) void refreshMe();
   }, [userId, refreshMe]);
 
-  // Conta nova pelo Google conta como cadastro para os anúncios (uma vez só).
+  // Conta nova pelo Google conta como cadastro para os anúncios (uma vez só),
+  // e a origem dela vai para o nosso banco.
   const user = session?.user;
   useEffect(() => {
-    if (user) registrarCadastroSocial(user);
+    if (!user) return;
+    registrarCadastroSocial(user);
+    void enviarOrigemSocial(user);
   }, [user]);
 
   const updateProfile = useCallback(async (fields: Partial<Profile>) => {

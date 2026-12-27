@@ -126,7 +126,7 @@ describe('PATCH /api/me', () => {
     const res = makeRes();
     await handler(makeReq({ method: 'PUT', token: 'ok:u1' }), res);
     expect(res.statusCode).toBe(405);
-    expect(res.headers.Allow).toBe('GET, PATCH, DELETE');
+    expect(res.headers.Allow).toBe('GET, POST, PATCH, DELETE');
   });
 });
 

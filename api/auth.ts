@@ -1,7 +1,7 @@
 // POST /api/auth?action=signup | recover — cadastro e "esqueci a senha"
 // passam pelo servidor para o CAPTCHA ser conferido AQUI (server/turnstile.ts:
 // site aprovado, formulário certo, token usado uma vez só).
-//   signup  { name, email, password, captchaToken, redirectTo? }
+//   signup  { name, email, password, captchaToken, redirectTo?, origem? }
 //   recover { email, captchaToken, redirectTo? }
 // Ordem: tamanho do corpo → limite por IP → zod → CAPTCHA → limite por
 // e-mail → Supabase Auth. O login (senha e Google) continua direto no
@@ -18,7 +18,9 @@ import { hostnamesPermitidos, responderCaptcha, verifyTurnstile, type VerifyTurn
 import { authErrorMessage, passwordProblem } from '../shared/auth-erros.js';
 import { NOME_MAX, NOME_VALIDO } from '../shared/nome.js';
 import { comSeguranca } from '../server/seguranca.js';
-import { log } from '../server/log.js';
+import { errorText, log } from '../server/log.js';
+import { postgresOrigens, type OrigemStore } from '../server/origem.js';
+import { limparOrigemCadastro } from '../shared/origem.js';
 
 const CORPO_MAX = 10 * 1024;
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
@@ -32,6 +34,7 @@ const SCHEMAS = {
     password: z.string().min(8).max(72), // 72: limite do bcrypt no Supabase
     captchaToken,
     redirectTo,
+    origem: z.unknown().optional(), // de onde veio; conferida em limparOrigemCadastro, nunca barra o cadastro
   }).strict(),
   recover: z.object({ email, captchaToken, redirectTo }).strict(),
 } as const;
@@ -62,9 +65,9 @@ export function redirectPara(raw: string | undefined, acao: Acao, env: NodeJS.Pr
 interface GoTrueErro { code?: unknown; error_code?: unknown; msg?: unknown; message?: unknown; error_description?: unknown }
 
 export function createAuthHandler(deps: {
-  env?: NodeJS.ProcessEnv; send?: typeof fetch; limiter?: RateLimiter | null; turnstile?: VerifyTurnstile; now?: () => Date;
+  env?: NodeJS.ProcessEnv; send?: typeof fetch; limiter?: RateLimiter | null; turnstile?: VerifyTurnstile; now?: () => Date; origens?: OrigemStore | null;
 } = {}) {
-  const { env = process.env, send = fetch, limiter = null, turnstile = verifyTurnstile, now = () => new Date() } = deps;
+  const { env = process.env, send = fetch, limiter = null, turnstile = verifyTurnstile, now = () => new Date(), origens = null } = deps;
 
   return async function authHandler(req: ApiRequest, res: ApiResponse): Promise<void> {
     if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
@@ -130,7 +133,7 @@ export function createAuthHandler(deps: {
       log.erro(`[auth] ${acao}: Supabase Auth sem resposta:`, err instanceof Error ? err.name : 'erro');
       return res.status(502).json({ error: 'Não foi possível concluir agora. Tente de novo.', code: 'auth_indisponivel' });
     }
-    const payload = (await resposta.json().catch(() => ({}))) as GoTrueErro & { user?: { identities?: unknown[] }; identities?: unknown[]; access_token?: unknown };
+    const payload = (await resposta.json().catch(() => ({}))) as GoTrueErro & { id?: unknown; user?: { id?: unknown; identities?: unknown[] }; identities?: unknown[]; access_token?: unknown };
 
     if (!resposta.ok) {
       const codigo = typeof payload.error_code === 'string' ? payload.error_code : typeof payload.code === 'string' ? payload.code : null;
@@ -147,9 +150,15 @@ export function createAuthHandler(deps: {
     if (Array.isArray(identidades) && identidades.length === 0) {
       return res.status(409).json({ error: authErrorMessage('User already registered'), code: 'user_already_exists' });
     }
+    // Origem do cadastro: a conta já existe, então falha aqui só vai para o log.
+    const origem = limparOrigemCadastro((dados as z.output<typeof SCHEMAS.signup>).origem, agora);
+    const userId = payload.user?.id ?? payload.id;
+    if (origens && origem && typeof userId === 'string' && userId) {
+      await origens.registrar(userId, origem).catch((err: unknown) => log.erro('[auth] origem do cadastro não gravada:', errorText(err)));
+    }
     // Nunca devolve tokens de sessão: quem confirmar o e-mail entra pela tela de login.
     return res.status(200).json({ ok: true, confirmar: !payload.access_token });
   };
 }
 
-export default comSeguranca(createAuthHandler({ limiter: postgresLimiter }), { metodos: ['POST'], headers: ['Content-Type'] });
+export default comSeguranca(createAuthHandler({ limiter: postgresLimiter, origens: postgresOrigens }), { metodos: ['POST'], headers: ['Content-Type'] });
