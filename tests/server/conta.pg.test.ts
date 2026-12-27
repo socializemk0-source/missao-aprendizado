@@ -16,6 +16,8 @@ describe.runIf(run)('excluir conta no Postgres', async () => {
   const { answer } = await import('../../server/game.js');
   const { saveStudyProfile } = await import('../../server/estudo.js');
   const { postgresPayments } = await import('../../server/payments-pg.js');
+  const { postgresOrigens } = await import('../../server/origem.js');
+  const { limparOrigemCadastro } = await import('../../shared/origem.js');
   const { postgresLeads } = await import('../../server/leads.js');
 
   const contar = async (tabela: string, userId: string) => {
@@ -36,13 +38,14 @@ describe.runIf(run)('excluir conta no Postgres', async () => {
       await postgresLembretes.salvar(id, { endpoint: `https://fcm.googleapis.com/${id}`, p256dh: 'p', auth: 'a' }, 'noite');
       await postgresLembretes.reservar(id, '2027-01-10', 'trilha', 'email');
       await postgresLembretes.ligarEmail(id, `${id}@teste.dev`, 'noite');
+      await postgresOrigens.registrar(id, limparOrigemCadastro({ utm_source: 'ig' })!);
     }
     await postgresLeads.save({ email, name: null, source: 'landing' });
     await postgresPayments.grant({ paymentId: `pay-${u}`, userId: u, cycle: 'monthly', days: 30, amount: 29.9, now: new Date() });
 
     await postgresConta.excluir(u, email);
 
-    for (const t of ['profiles', 'user_stats', 'question_state', 'answers', 'phase_completions', 'study_plans', 'casa_tico', 'push_inscricoes', 'lembretes_email', 'lembretes_enviados']) {
+    for (const t of ['profiles', 'user_stats', 'question_state', 'answers', 'phase_completions', 'study_plans', 'casa_tico', 'push_inscricoes', 'lembretes_email', 'lembretes_enviados', 'origem_cadastro']) {
       expect(await contar(t, u), t).toBe(0);
       expect(await contar(t, outro), `${t} (outro aluno)`).toBeGreaterThan(0);
     }

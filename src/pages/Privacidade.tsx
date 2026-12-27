@@ -19,12 +19,13 @@ function EscolhaCookies() {
 
 export function Privacidade() {
   return (
-    <LegalShell title="Política de privacidade" updated="26/12/2026">
+    <LegalShell title="Política de privacidade" updated="27/12/2026">
       <p>Quem cuida dos seus dados (o controlador, pela LGPD) é {COMPANY.name}, CNPJ {COMPANY.cnpj}.</p>
 
       <h2>Quais dados guardamos</h2>
       <ul>
         <li><strong>Conta:</strong> nome, e-mail e, se você preencher, concurso, banca e cidade.</li>
+        <li><strong>De onde você veio:</strong> quando você cria a conta, guardamos junto com ela o link ou anúncio que trouxe você ao site e a data dessa visita. Serve para sabermos quais divulgações funcionam.</li>
         <li><strong>Plano de estudos:</strong> o concurso que você vai prestar, a banca, a data da prova, o tempo por dia, seu nível e as matérias.</li>
         <li><strong>Estudo:</strong> suas respostas, progresso, XP, missões, revisões, simulados, rodadas dos jogos e redações enviadas.</li>
         <li><strong>Pagamentos:</strong> o plano comprado, o valor, a data e o número do pagamento no Mercado Pago. Não recebemos dados de cartão.</li>
@@ -61,7 +62,7 @@ export function Privacidade() {
       )}
 
       <h2>Por quanto tempo guardamos</h2>
-      <p>Enquanto sua conta existir. Ao excluir a conta, apagamos seus dados de estudo e o seu login. Os registros de pagamento ficam guardados pelo prazo que a lei exige (obrigações fiscais e do Código de Defesa do Consumidor), sem nome nem e-mail.</p>
+      <p>Enquanto sua conta existir. Ao excluir a conta, apagamos seus dados de estudo, de onde você veio e o seu login. Os registros de pagamento ficam guardados pelo prazo que a lei exige (obrigações fiscais e do Código de Defesa do Consumidor), sem nome nem e-mail.</p>
       <p>Uma vez por semana fazemos cópias de segurança criptografadas do banco, guardadas por até 90 dias. Depois que você exclui a conta, seus dados somem dessas cópias nesse prazo.</p>
 
       <h2>Seus direitos</h2>

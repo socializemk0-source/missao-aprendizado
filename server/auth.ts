@@ -9,6 +9,7 @@ export interface Identity {
   id: string;
   email: string | null;
   name: string | null;
+  criadoEm?: string | null; // quando o login foi criado (Supabase Auth)
 }
 
 export type VerifyToken = (token: string) => Promise<Identity | null>;

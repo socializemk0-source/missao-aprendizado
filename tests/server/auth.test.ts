@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAuthHandler, redirectPara } from '../../api/auth.js';
 import { memoryLimiter } from '../../server/limite.js';
+import { memoryOrigens, type OrigemStore } from '../../server/origem.js';
 import type { VerifyTurnstile } from '../../server/turnstile.js';
 import { makeReq, makeRes } from './helpers.js';
 
@@ -13,7 +14,8 @@ const SENHA = 'senhaForte123';
 const cadastro = { name: 'Maria Souza', email: ' Maria@Teste.DEV ', password: SENHA, captchaToken: 'tok-bom', redirectTo: 'https://www.aprovatico.com.br/entrar' };
 const recuperar = { email: 'maria@teste.dev', captchaToken: 'tok-bom', redirectTo: 'https://aprovatico.com.br/redefinir-senha' };
 
-function setup(opts: { supabase?: (url: string, init: RequestInit) => Response; captcha?: VerifyTurnstile; env?: NodeJS.ProcessEnv } = {}) {
+function setup(opts: { supabase?: (url: string, init: RequestInit) => Response; captcha?: VerifyTurnstile; env?: NodeJS.ProcessEnv; origens?: OrigemStore } = {}) {
+  const origens = memoryOrigens();
   const chamadas: { url: string; init: RequestInit; corpo: unknown }[] = [];
   const send = (async (url: string, init: RequestInit) => {
     chamadas.push({ url, init, corpo: JSON.parse(String(init.body)) });
@@ -26,13 +28,13 @@ function setup(opts: { supabase?: (url: string, init: RequestInit) => Response; 
       ? { ok: true, hostname: 'www.aprovatico.com.br', action: o.uso === 'cadastro' ? 'signup' : 'recover' }
       : { ok: false, hostname: null, action: null, motivo: 'recusado' };
   });
-  const handler = createAuthHandler({ env: opts.env ?? env, send, turnstile: captcha, limiter: memoryLimiter(() => new Date('2026-10-08T12:00:00Z')) });
+  const handler = createAuthHandler({ env: opts.env ?? env, send, turnstile: captcha, origens: opts.origens ?? origens, limiter: memoryLimiter(() => new Date('2026-10-08T12:00:00Z')) });
   const post = async (action: string, body: unknown, ip = '1.1.1.1') => {
     const res = makeRes();
     await handler(makeReq({ method: 'POST', query: { action }, body, headers: { 'x-real-ip': ip } }), res);
     return res;
   };
-  return { post, chamadas, tokens };
+  return { post, chamadas, tokens, origens };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -128,6 +130,42 @@ describe('POST /api/auth — cadastro', () => {
     await setup({ supabase: () => { throw new Error(`falhou ${SENHA}`); } }).post('signup', cadastro);
     const tudo = JSON.stringify(logs.flatMap((l) => l.mock.calls));
     for (const segredo of [SENHA, 'maria@teste.dev', 'tok-bom', 'chave-admin-secreta']) expect(tudo).not.toContain(segredo);
+  });
+});
+
+describe('POST /api/auth — origem do cadastro', () => {
+  const origem = { utm_source: 'ig', utm_content: 'link_in_bio', clique: 'meta' };
+
+  it('conta criada: grava a origem com o id que o Supabase devolveu, e o Supabase não recebe a origem', async () => {
+    const { post, chamadas, origens } = setup();
+    expect((await post('signup', { ...cadastro, origem })).statusCode).toBe(200);
+    expect(origens.linhas.get('u1')).toMatchObject(origem);
+    expect(JSON.stringify(chamadas[0]!.corpo)).not.toContain('link_in_bio');
+    const sessao = setup({ supabase: () => new Response(JSON.stringify({ access_token: 'x', user: { id: 'u9', identities: [{}] } })) });
+    await sessao.post('signup', { ...cadastro, origem });
+    expect([...sessao.origens.linhas.keys()]).toEqual(['u9']);
+  });
+
+  it('e-mail que já tem conta, ou cadastro recusado: não grava', async () => {
+    for (const r of [() => new Response(JSON.stringify({ id: 'x', identities: [] })), () => new Response('{}', { status: 422 })]) {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { post, origens } = setup({ supabase: r });
+      expect((await post('signup', { ...cadastro, origem })).statusCode).toBeGreaterThanOrEqual(400);
+      expect(origens.linhas.size).toBe(0);
+    }
+  });
+
+  it('origem estranha ou banco fora do ar nunca impedem o cadastro', async () => {
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const ruim of ['texto', 7, null, { utm_source: 9 }]) {
+      const { post, origens } = setup();
+      expect((await post('signup', { ...cadastro, origem: ruim })).statusCode).toBe(200);
+      expect(origens.linhas.size).toBe(0);
+    }
+    const { post } = setup({ origens: { registrar: async () => { throw new Error('relation "v2.origem_cadastro" does not exist'); } } });
+    const res = await post('signup', { ...cadastro, origem });
+    expect([res.statusCode, res.body]).toEqual([200, { ok: true, confirmar: true }]);
+    expect(erro).toHaveBeenCalled();
   });
 });
 
