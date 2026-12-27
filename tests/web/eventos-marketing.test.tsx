@@ -68,7 +68,7 @@ describe('página inicial', () => {
     const { createDesafioHandler } = await import('../../api/desafio');
     bridgeApi({ '/api/desafio': createDesafioHandler() });
     const { container } = renderAt('/', { status: 'signedOut' });
-    await screen.findByRole('button', { name: 'Conferir resposta' });
+    await screen.findByRole('group', { name: 'Alternativas' });
     aparecer(container.querySelector('.desafio')!);
     aparecer(container.querySelector('#planos')!);
     expect(rastreio).toHaveBeenCalledWith('at_daily_challenge_viewed', { page: '/' }, { proprio: true });

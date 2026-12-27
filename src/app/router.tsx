@@ -3,6 +3,7 @@ import { createBrowserRouter, Link, type RouteObject } from 'react-router';
 import { RequireAuth, FullScreenMessage } from '../auth/RequireAuth';
 import { AppLayout } from '../layouts/AppLayout';
 import { Cadastro } from '../pages/Cadastro';
+import { Duvidas } from '../pages/Duvidas';
 import { Entrar } from '../pages/Entrar';
 import { Landing } from '../pages/Landing';
 import { Privacidade } from '../pages/Privacidade';
@@ -80,6 +81,7 @@ const pages: RouteObject[] = [
   { path: '/cadastro', element: <Cadastro /> },
   { path: '/redefinir-senha', element: <RedefinirSenha /> },
   { path: '/sair-do-lembrete', element: <SairDoLembrete /> },
+  { path: '/duvidas', element: <Duvidas /> },
   { path: '/privacidade', element: <Privacidade /> },
   { path: '/termos', element: <Termos /> },
   {

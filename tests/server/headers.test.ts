@@ -59,9 +59,10 @@ describe('cabeçalhos de segurança', () => {
     expect(directive(headersFor('/')['Content-Security-Policy']!, 'script-src')).toContain(hash);
   });
 
-  it('na página inicial, o script embutido antecipa a imagem principal do celular (LCP)', () => {
+  it('na página inicial, o script embutido antecipa a imagem principal (LCP), leve no celular', () => {
     const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!)[0]!;
-    expect(script).toContain('/landing/hero-mobile.webp');
+    expect(script).toContain('/landing/ilha-celular.webp');
+    expect(script).toContain('/landing/ilha.webp');
     expect(script).toContain("rel = 'preload'");
     expect(script).toContain('(max-width: 640px)');
   });
